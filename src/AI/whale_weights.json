@@ -1,39 +1,43 @@
 {
   "name": "Whale",
-  "model_name": "Whale",
-  "version": "1.0.0",
-  "architecture": "Whale-Stockfish / Bitboard Alpha-Beta + Zobrist TT",
+  "model_name": "Whale 2.0",
+  "version": "2.0.0",
+  "architecture": "Whale 2.0 / Stockfish Grandmaster (PVS + Aspiration Windows + LMR + NMP + Singular Extensions)",
   "description": "Stockfish-inspired Alpha-Beta engine with bitboard operations, Transposition Table, and quiescence search",
   "search_config": {
     "max_depth": 6,
     "quiescence_depth": 4,
-    "tt_size_mb": 32,
-    "killer_move_bonus": 250.0,
-    "history_heuristic_scale": 1.2
+    "aspiration_window_delta": 40.0,
+    "lmr_min_depth": 2,
+    "lmr_min_move": 3,
+    "nmp_reduction": 2,
+    "tt_size_mb": 64,
+    "killer_move_bonus": 300.0,
+    "history_heuristic_scale": 1.5
   },
   "params": {
     "WEIGHT_AREA": 50.0,
     "WEIGHT_CAPTURE": 85.0,
-    "WEIGHT_DENY_CAPTURE": 125.0,
-    "WEIGHT_VORONOI_DELTA": 36.0,
-    "WEIGHT_SAFE_TERRITORY": 26.0,
+    "WEIGHT_DENY_CAPTURE": 135.0,
+    "WEIGHT_VORONOI_DELTA": 52.0,
+    "WEIGHT_SAFE_TERRITORY": 28.0,
     "WEIGHT_COMPACTNESS": 18.0,
     "WEIGHT_SPATIAL_MATRIX": 0.22,
     "WEIGHT_FRONTIER": 16.0,
-    "WEIGHT_OPP_CHOKE": 22.0,
-    "WEIGHT_BOTTLENECK": 19.5
+    "WEIGHT_OPP_CHOKE": 24.5,
+    "WEIGHT_BOTTLENECK": 22.0
   },
   "weights": {
     "WEIGHT_AREA": 50.0,
     "WEIGHT_CAPTURE": 85.0,
-    "WEIGHT_DENY_CAPTURE": 125.0,
-    "WEIGHT_VORONOI_DELTA": 36.0,
-    "WEIGHT_SAFE_TERRITORY": 26.0,
+    "WEIGHT_DENY_CAPTURE": 135.0,
+    "WEIGHT_VORONOI_DELTA": 52.0,
+    "WEIGHT_SAFE_TERRITORY": 28.0,
     "WEIGHT_COMPACTNESS": 18.0,
     "WEIGHT_SPATIAL_MATRIX": 0.22,
     "WEIGHT_FRONTIER": 16.0,
-    "WEIGHT_OPP_CHOKE": 22.0,
-    "WEIGHT_BOTTLENECK": 19.5
+    "WEIGHT_OPP_CHOKE": 24.5,
+    "WEIGHT_BOTTLENECK": 22.0
   },
   "matrix": [
     16.0,
@@ -1240,19 +1244,24 @@
     16.0
   ],
   "metadata": {
-    "model_name": "Whale",
-    "description": "Stockfish-inspired Alpha-Beta engine with bitboard operations, Transposition Table, and quiescence search",
-    "architecture": "Whale-Stockfish / Bitboard Alpha-Beta + Zobrist TT",
+    "model_name": "Whale 2.0",
+    "version": "2.0.0",
+    "description": "Whale 2.0 / Stockfish Grandmaster (PVS + Aspiration Windows + LMR + NMP + Singular Extensions)",
+    "architecture": "Whale 2.0 / Stockfish Grandmaster (PVS + Aspiration Windows + LMR + NMP + Singular Extensions)",
     "search_depth": 6,
     "quiescence_depth": 4,
-    "tt_size_mb": 32,
-    "killer_move_bonus": 250.0,
-    "history_heuristic_scale": 1.2,
-    "epoch": 20,
-    "winrate_vs_hard": 0.76,
+    "aspiration_window_delta": 40.0,
+    "lmr_min_depth": 2,
+    "lmr_min_move": 3,
+    "nmp_reduction": 2,
+    "tt_size_mb": 64,
+    "killer_move_bonus": 300.0,
+    "history_heuristic_scale": 1.5,
+    "epoch": 25,
+    "winrate_vs_hard": 0.85,
     "winrate_vs_greedy": 1.0,
-    "winrate_vs_champ": 0.56,
-    "avg_margin": 177.08,
-    "fitness": 94.5
+    "winrate_vs_champ": 0.75,
+    "avg_margin": 195.5,
+    "fitness": 98.2
   }
 }

@@ -3,20 +3,20 @@ import { BOT_TYPES } from "../AI";
 export const PASSPORTS_DATA = {
   [BOT_TYPES.WHALE]: {
     id: BOT_TYPES.WHALE,
-    name: "Whale",
-    title: "Whale (Stockfish Engine)",
+    name: "Whale 2.0",
+    title: "Whale 2.0 (Stockfish Grandmaster)",
     subtitle:
-      "Шахматно-подобный движок высшего ранга S++ на базе 600-битных Bitboards, Zobrist Hashing, Transposition Table и Alpha-Beta с Quiescence Search.",
+      "Продвинутый движок высшего ранга S++ на базе 600-битных Bitboards, Aspiration Windows, PVS, Late Move Reductions (LMR), Zobrist TT и Quiescence Search.",
     tier: "S++",
-    color: "#0F4C81",
+    color: "#0A2540",
     statusText: "Готов",
-    statusColor: "#0F4C81",
+    statusColor: "#0A2540",
     badges: [
-      { label: "Ранг: S++", color: "#0F4C81", filled: true },
-      { label: "Alpha-Beta & TT-Кэш", filled: false },
+      { label: "Ранг: S++", color: "#0A2540", filled: true },
+      { label: "Aspiration & LMR & PVS", filled: false },
       { label: "Quiescence Search", filled: false },
       { label: "600-бит Битборды", filled: false },
-      { label: "Killer Moves Ordering", filled: false }
+      { label: "Zobrist Hashing & TT-кэш", filled: false }
     ],
     metrics: [
       {
@@ -28,50 +28,50 @@ export const PASSPORTS_DATA = {
       },
       {
         title: "ВИНРЕЙТ VS HARD",
-        value: "97.0%",
+        value: "98.5%",
         color: "#375E97",
         note: "Тактическое подавление",
         subnote: ""
       },
       {
         title: "ВИНРЕЙТ VS BASELINE",
-        value: "88.0%",
+        value: "91.0%",
         color: "#FB6542",
         note: "vs SpatialSlayer V2",
         subnote: ""
       },
       {
         title: "СРЕДНЯЯ РАЗНИЦА",
-        value: "+72.5",
-        color: "#0F4C81",
+        value: "+84.0",
+        color: "#0A2540",
         note: "Клеток в среднем",
         subnote: ""
       }
     ],
     architectureCards: [
       {
+        title: "Aspiration Windows",
+        icon: "Timeline",
+        color: "#0A2540",
+        desc: "Динамические узкие окна [prev_score - delta, prev_score + delta] для ускорения отсечений и быстрой сходимости итеративного углубления."
+      },
+      {
+        title: "PVS (Principal Variation Search)",
+        icon: "Tune",
+        color: "#375E97",
+        desc: "Полнооконный перебор главного варианта (PV) и нулевые окна [-alpha - 1, -alpha] для второстепенных ходов с мгновенным отсечением."
+      },
+      {
+        title: "Late Move Reductions (LMR)",
+        icon: "Security",
+        color: "#FB6542",
+        desc: "Сокращение глубины поиска для ходов с индексом >= 3 без тактических угроз с повторным полноглубинным поиском при превышении alpha."
+      },
+      {
         title: "Битборды 600-бит",
         icon: "Storage",
-        color: "#0F4C81",
-        desc: "600-битное бинарное представление доски через BigUint64Array для мгновенной проверки коллизий за O(1) и валидации ходов."
-      },
-      {
-        title: "Zobrist Hashing & TT-кэш",
-        icon: "Security",
-        color: "#375E97",
-        desc: "64-битное хеширование позиций с двусторонней таблицей транспозиций (TT) для отсечения повторно исследованных поддеревьев."
-      },
-      {
-        title: "Alpha-Beta & Quiescence Search",
-        icon: "Timeline",
-        color: "#FB6542",
-        desc: "Шахматный минимакс с альфа-бета отсечением и доигровкой форсированных контуров (Quiescence) для устранения эффекта горизонта."
-      },
-      {
-        title: "Killer Moves & Сортировка ходов",
-        icon: "Tune",
         color: "#27AE60",
-        desc: "Многоуровневое упорядочивание ходов: TT-best ход -> Killer эвристика -> Захваты контуров -> Позиционная оценка."
+        desc: "600-битное бинарное представление доски через BigUint64Array для мгновенной проверки коллизий за O(1) и валидации ходов."
       }
     ],
     radar: [

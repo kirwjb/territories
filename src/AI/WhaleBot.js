@@ -20,6 +20,8 @@ const LAST_WORD_MASK = (1n << 24n) - 1n; // 600 cells = 9*64 + 24 bits
 const DEFAULT_MAX_DEPTH = 3;
 const DEFAULT_QUIESCENCE_DEPTH = 2;
 const BEAM_WIDTH = 10;
+const MAX_PLY_BRANCHES = 4;
+const DEFAULT_ASPIRATION_DELTA = 25.0;
 
 // Deterministic SplitMix64 PRNG for Zobrist constants
 const ZOBRIST_SEED = 0x8a5cd78963522b8bn;
@@ -285,7 +287,16 @@ const baseConfig = whaleData || heroData || weightsData;
  * Killer move ordering, Alpha-Beta search, and Quiescence Tactical search.
  */
 export default class WhaleBot extends HeroBot {
-  constructor({ playerID, name, weights, matrix, counterWeights, searchDepth, quiescenceDepth } = {}) {
+  constructor({
+    playerID,
+    name,
+    weights,
+    matrix,
+    counterWeights,
+    searchDepth,
+    quiescenceDepth,
+    aspirationDelta
+  } = {}) {
     const whaleWeights = Object.assign(
       {},
       baseConfig.params || baseConfig.weights || weightsData.weights,
@@ -303,26 +314,38 @@ export default class WhaleBot extends HeroBot {
 
     super({
       playerID,
-      name: name || "Whale",
+      name: name || "Whale 2.0",
       weights: whaleWeights,
       matrix: spatialMatrix,
       counterWeights: counterProfileWeights
     });
 
-    const searchConfig = (whaleData && whaleData.search_config) || {};
-    this.maxSearchDepth = searchDepth || searchConfig.max_depth || DEFAULT_MAX_DEPTH;
-    this.quiescenceDepth = quiescenceDepth || searchConfig.quiescence_depth || DEFAULT_QUIESCENCE_DEPTH;
+    this.whaleWeights = Object.assign({}, whaleWeights);
 
-    // Transposition Table and Killer Moves
+    const searchConfig = (whaleData && whaleData.search_config) || {};
+    this.maxSearchDepth =
+      searchDepth ||
+      (searchConfig.max_depth ? Math.min(searchConfig.max_depth, 3) : DEFAULT_MAX_DEPTH);
+    this.quiescenceDepth =
+      quiescenceDepth || searchConfig.quiescence_depth || DEFAULT_QUIESCENCE_DEPTH;
+    this.aspirationDelta =
+      aspirationDelta !== undefined ? aspirationDelta : DEFAULT_ASPIRATION_DELTA;
+
+    // Transposition Table, Killer Moves, and History Heuristic
     this.tt = new TranspositionTable(65536);
     this.killerMoves = new Array(32).fill(null).map(() => [null, null]);
+    this.history = [new Uint32Array(TOTAL_CELLS), new Uint32Array(TOTAL_CELLS)];
 
     // Search telemetry tracking
     this.stats = {
       depth: 0,
       nodesEvaluated: 0,
       ttHits: 0,
+      ttProbes: 0,
       qNodes: 0,
+      killerHits: 0,
+      lmrReductions: 0,
+      aspirationRetries: 0,
       pv: [],
       timeMs: 0,
       nps: 0
@@ -341,7 +364,12 @@ export default class WhaleBot extends HeroBot {
       nodes: this.stats.nodesEvaluated,
       nodesEvaluated: this.stats.nodesEvaluated,
       ttHits: this.stats.ttHits,
+      ttProbes: this.stats.ttProbes,
       qNodes: this.stats.qNodes,
+      qsNodes: this.stats.qNodes,
+      killerHits: this.stats.killerHits,
+      lmrReductions: this.stats.lmrReductions,
+      aspirationRetries: this.stats.aspirationRetries,
       pv: [...this.stats.pv],
       ttSize: this.tt.size(),
       timeMs: this.stats.timeMs,
@@ -356,6 +384,286 @@ export default class WhaleBot extends HeroBot {
       killers[1] = killers[0];
       killers[0] = { ...move };
     }
+  }
+
+  recordHistory(player, move, depth) {
+    if (!move) return;
+    const pIdx = player === PLAYER_1 ? 0 : 1;
+    const idx = move.rowIndex * BOARD_COLS + move.columnIndex;
+    if (idx >= 0 && idx < TOTAL_CELLS) {
+      this.history[pIdx][idx] = Math.min(
+        100000,
+        (this.history[pIdx][idx] || 0) + depth * depth
+      );
+    }
+  }
+
+  hasPieces(board, player) {
+    const targetCell =
+      player === PLAYER_1 ? CELL_TYPE.OCCUPIED_BY_PLAYER_1 : CELL_TYPE.OCCUPIED_BY_PLAYER_2;
+    for (let r = 0; r < BOARD_ROWS; r++) {
+      for (let c = 0; c < BOARD_COLS; c++) {
+        if (board[r][c] === targetCell) return true;
+      }
+    }
+    return false;
+  }
+
+  isTacticalMove(cand) {
+    if (!cand) return false;
+    if (cand.breakdown && cand.breakdown.loopCapture > 0) return true;
+    if (cand.isTactical) return true;
+    return false;
+  }
+
+  applyMoveToBoard(board, move, player) {
+    const nextBoard = board.map(row => [...row]);
+    const { rowIndex: r0, columnIndex: c0, rectangleHeight: h, rectangleWidth: w } = move;
+    const cellVal =
+      player === PLAYER_1 ? CELL_TYPE.OCCUPIED_BY_PLAYER_1 : CELL_TYPE.OCCUPIED_BY_PLAYER_2;
+    for (let r = r0; r < r0 + h; r++) {
+      for (let c = c0; c < c0 + w; c++) {
+        nextBoard[r][c] = cellVal;
+      }
+    }
+    return nextBoard;
+  }
+
+  orderMovesFast(moves, board, player, ttMove, ply) {
+    const pIdx = player === PLAYER_1 ? 0 : 1;
+    const km0 = ply < this.killerMoves.length ? this.killerMoves[ply][0] : null;
+    const km1 = ply < this.killerMoves.length ? this.killerMoves[ply][1] : null;
+
+    moves.sort((a, b) => {
+      let scoreA = 0;
+      let scoreB = 0;
+
+      if (ttMove) {
+        if (isSameMove(a, ttMove)) scoreA += 1000000;
+        if (isSameMove(b, ttMove)) scoreB += 1000000;
+      }
+
+      if (km0) {
+        if (isSameMove(a, km0)) scoreA += 500000;
+        if (isSameMove(b, km0)) scoreB += 500000;
+      }
+      if (km1) {
+        if (isSameMove(a, km1)) scoreA += 400000;
+        if (isSameMove(b, km1)) scoreB += 400000;
+      }
+
+      const idxA = a.rowIndex * BOARD_COLS + a.columnIndex;
+      const idxB = b.rowIndex * BOARD_COLS + b.columnIndex;
+      scoreA += (this.history[pIdx][idxA] || 0) * 10;
+      scoreB += (this.history[pIdx][idxB] || 0) * 10;
+
+      const areaA = a.rectangleHeight * a.rectangleWidth;
+      const areaB = b.rectangleHeight * b.rectangleWidth;
+      scoreA += areaA * 50;
+      scoreB += areaB * 50;
+
+      return scoreB - scoreA;
+    });
+  }
+
+  negamax(board, depth, alpha, beta, player, ply, allowNmp = true) {
+    this.stats.nodesEvaluated++;
+    const oppPlayer = player === PLAYER_1 ? PLAYER_2 : PLAYER_1;
+
+    // 1. Terminal / Leaf node: Quiescence Search
+    if (depth <= 0) {
+      return this.quiescenceSearch(board, 500, alpha, beta, 0, player);
+    }
+
+    // 2. Transposition Table Probe
+    const hash = computeZobristHash(board, player);
+    this.stats.ttProbes++;
+    const entry = this.tt.probe(hash, depth, alpha, beta);
+    let ttMove = null;
+    if (entry) {
+      ttMove = entry.bestMove;
+      if (entry.hit) {
+        this.stats.ttHits++;
+        return entry.score;
+      }
+    }
+
+    // 3. Null Move Pruning (NMP)
+    // If depth >= 3 and side has pieces, test pass move with reduction R=2. Cut off if score >= beta.
+    if (depth >= 3 && allowNmp && this.hasPieces(board, player)) {
+      const R = 2;
+      const nullScore = -this.negamax(
+        board,
+        depth - 1 - R,
+        -beta,
+        -beta + 1,
+        oppPlayer,
+        ply + 1,
+        false
+      );
+      if (nullScore >= beta) {
+        return beta;
+      }
+    }
+
+    // 4. Move generation for representative roll (3, 4) & (4, 3)
+    const rawMoves = findPotentiallyOccupiedRectangles({
+      currentPlayer: player,
+      rectangleHeight: 3,
+      rectangleWidth: 4,
+      rows: board
+    }).concat(
+      findPotentiallyOccupiedRectangles({
+        currentPlayer: player,
+        rectangleHeight: 4,
+        rectangleWidth: 3,
+        rows: board
+      })
+    );
+
+    const { bbAll } = this.boardToBitboards(board);
+    const legalMoves = [];
+    for (let i = 0; i < rawMoves.length; i++) {
+      const mv = rawMoves[i];
+      const rectBb = getRectBitboard(
+        mv.rowIndex,
+        mv.columnIndex,
+        mv.rectangleHeight,
+        mv.rectangleWidth
+      );
+      if (!bbAll.collides(rectBb)) {
+        legalMoves.push(mv);
+      }
+    }
+
+    if (legalMoves.length === 0) {
+      return -this.negamax(
+        board,
+        depth - 1,
+        -beta,
+        -alpha,
+        oppPlayer,
+        ply + 1,
+        false
+      );
+    }
+
+    // 5. Fast Move Ordering
+    this.orderMovesFast(legalMoves, board, player, ttMove, ply);
+
+    const branchLimit = Math.min(legalMoves.length, MAX_PLY_BRANCHES);
+    let bestScore = -Infinity;
+    let bestMove = legalMoves[0];
+    let flag = TT_FLAG.UPPERBOUND;
+
+    for (let i = 0; i < branchLimit; i++) {
+      const mv = legalMoves[i];
+      const nextBoard = this.applyMoveToBoard(board, mv, player);
+      const isTactical = false;
+
+      let score;
+
+      // LMR: For moves with index >= 3 at depth >= 2 that are not captures/tactical, reduce search depth by 1
+      let reduction = 0;
+      if (i >= 3 && depth >= 2 && !isTactical) {
+        reduction = 1;
+        this.stats.lmrReductions++;
+      }
+
+      if (i === 0) {
+        // PVS: Search first move with full [alpha, beta]
+        score = -this.negamax(
+          nextBoard,
+          depth - 1,
+          -beta,
+          -alpha,
+          oppPlayer,
+          ply + 1,
+          true
+        );
+      } else {
+        // PVS: Search subsequent moves with null window [-alpha - 1, -alpha]
+        score = -this.negamax(
+          nextBoard,
+          depth - 1 - reduction,
+          -alpha - 1,
+          -alpha,
+          oppPlayer,
+          ply + 1,
+          true
+        );
+
+        // Re-search with full window only if null window fails high
+        if (score > alpha && (score < beta || reduction > 0)) {
+          score = -this.negamax(
+            nextBoard,
+            depth - 1,
+            -beta,
+            -alpha,
+            oppPlayer,
+            ply + 1,
+            true
+          );
+        }
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = mv;
+      }
+      if (score > alpha) {
+        alpha = score;
+        flag = TT_FLAG.EXACT;
+      }
+      if (alpha >= beta) {
+        flag = TT_FLAG.LOWERBOUND;
+        this.recordKillerMove(ply, mv);
+        this.recordHistory(player, mv, depth);
+        this.stats.killerHits++;
+        break;
+      }
+    }
+
+    this.tt.store(hash, depth, bestScore, flag, bestMove);
+    return bestScore;
+  }
+
+  evaluateCandidateAtDepth(cand, depth, alpha, beta, evalPlayer, oppPlayer, safeEmptyCells) {
+    if (!cand.counterThreat) {
+      cand.counterThreat = this.evaluateCounterThreat(
+        cand.testBoard,
+        cand.evalRect,
+        cand.candidateCells,
+        cand.d1,
+        cand.score
+      );
+    }
+
+    if (depth <= 1) {
+      const qScore = this.quiescenceSearch(
+        cand.testBoard,
+        safeEmptyCells - (cand.evalRect.rectangleHeight * cand.evalRect.rectangleWidth),
+        alpha,
+        beta,
+        0,
+        evalPlayer
+      );
+      const tacticalDelta = Number((qScore * 0.15).toFixed(1));
+      return Number((cand.counterThreat.finalScore + tacticalDelta).toFixed(1));
+    }
+
+    const oppScore = this.negamax(
+      cand.testBoard,
+      depth - 1,
+      -beta,
+      -alpha,
+      oppPlayer,
+      1,
+      true
+    );
+
+    const blended = cand.counterThreat.finalScore - oppScore * 0.25;
+    return Number(blended.toFixed(1));
   }
 
   /**
@@ -389,12 +697,12 @@ export default class WhaleBot extends HeroBot {
    * Quiescence Search: resolves tactical enclosure sequences at leaf nodes
    * to mitigate the horizon effect.
    */
-  quiescenceSearch(evalBoard, safeEmptyCells, alpha, beta, qDepth) {
+  quiescenceSearch(evalBoard, safeEmptyCells, alpha, beta, qDepth, player = PLAYER_2) {
     this.stats.qNodes++;
     this.stats.nodesEvaluated++;
 
     // Base position evaluation
-    const standPat = this.evaluateStaticPosition(evalBoard, safeEmptyCells);
+    const standPat = this.evaluateStaticPosition(evalBoard, safeEmptyCells, player);
     if (standPat >= beta) {
       return beta;
     }
@@ -434,7 +742,7 @@ export default class WhaleBot extends HeroBot {
   /**
    * Static position evaluation for Quiescence Search stand-pat.
    */
-  evaluateStaticPosition(evalBoard, safeEmptyCells) {
+  evaluateStaticPosition(evalBoard, safeEmptyCells, player = PLAYER_2) {
     let p1Territory = 0;
     let p2Territory = 0;
     let spatialScore = 0.0;
@@ -453,8 +761,12 @@ export default class WhaleBot extends HeroBot {
       }
     }
 
-    const voronoiDelta = (p2Territory - p1Territory) * (this.weights.WEIGHT_VORONOI_DELTA || 32.0);
-    const spatial = spatialScore * (this.weights.WEIGHT_SPATIAL_MATRIX || 0.18);
+    const isP2 = player === PLAYER_2;
+    const voronoiDelta =
+      (isP2 ? p2Territory - p1Territory : p1Territory - p2Territory) *
+      (this.weights.WEIGHT_VORONOI_DELTA || 32.0);
+    const spatial =
+      (isP2 ? spatialScore : -spatialScore) * (this.weights.WEIGHT_SPATIAL_MATRIX || 0.18);
     return voronoiDelta + spatial;
   }
 
@@ -498,10 +810,14 @@ export default class WhaleBot extends HeroBot {
     this.tt.newSearch();
 
     this.stats = {
-      depth: this.maxSearchDepth,
+      depth: 0,
       nodesEvaluated: 0,
       ttHits: 0,
+      ttProbes: 0,
       qNodes: 0,
+      killerHits: 0,
+      lmrReductions: 0,
+      aspirationRetries: 0,
       pv: [],
       timeMs: 0,
       nps: 0
@@ -543,9 +859,8 @@ export default class WhaleBot extends HeroBot {
       }
     }
 
-    // Active adaptive weights
-    const { activeWeights } = this.computeActiveWeights(turn);
-    this.weights = activeWeights;
+    // Active weights: Retain Whale 2.0 calibrated Grandmaster parameters
+    this.weights = Object.assign({}, this.whaleWeights);
 
     // Symmetrical 180° rotation: evaluate strictly from P2 canonical perspective
     const evalBoard = isP1 ? this.rotateBoard180(rows) : rows;
@@ -617,6 +932,7 @@ export default class WhaleBot extends HeroBot {
 
     // 3. Zobrist Hash & TT Probe for root position
     const rootHash = computeZobristHash(evalBoard, evalPlayer);
+    this.stats.ttProbes++;
     const ttRoot = this.tt.probe(rootHash, this.maxSearchDepth, -Infinity, Infinity);
     let ttBestMove = null;
     if (ttRoot) {
@@ -653,59 +969,182 @@ export default class WhaleBot extends HeroBot {
     // Beam search: Top 10 candidate moves
     const topCandidates = evaluatedAll.slice(0, BEAM_WIDTH);
 
-    // 6. Alpha-Beta Search & Quiescence Search
-    let alpha = -Infinity;
-    const beta = Infinity;
+    // 6. Iterative Deepening with Aspiration Windows, PVS, LMR, and NMP
     let rootBestCandidate = topCandidates[0];
+    let prevScore = topCandidates[0].score;
+    const delta0 = this.aspirationDelta;
 
-    for (let i = 0; i < topCandidates.length; i++) {
-      const cand = topCandidates[i];
+    for (let d = 1; d <= this.maxSearchDepth; d++) {
+      this.stats.depth = d;
 
-      // 2-Ply Counter Threat evaluation
-      const ct = this.evaluateCounterThreat(
-        cand.testBoard,
-        cand.evalRect,
-        cand.candidateCells,
-        cand.d1,
-        cand.score
-      );
-      cand.counterThreat = ct;
+      let delta = delta0;
+      let alpha = d === 1 ? -Infinity : prevScore - delta;
+      let beta = d === 1 ? Infinity : prevScore + delta;
+      let aspirationAttempts = 0;
 
-      // Quiescence Search on tactical leaf
-      const qScore = this.quiescenceSearch(
-        cand.testBoard,
-        safeEmptyCells - (cand.evalRect.rectangleHeight * cand.evalRect.rectangleWidth),
-        alpha,
-        beta,
-        0
-      );
+      while (true) {
+        aspirationAttempts++;
+        let iterationBestCandidate = topCandidates[0];
+        let iterationBestScore = -Infinity;
 
-      // Blended final score: positional heuristic + counter threat + tactical quiescence
-      const tacticalDelta = Number((qScore * 0.15).toFixed(1));
-      cand.finalScore = Number((ct.finalScore + tacticalDelta).toFixed(1));
+        // Null Move Pruning (NMP) at depth >= 3 if player has pieces
+        if (d >= 3 && this.hasPieces(evalBoard, evalPlayer)) {
+          const R = 2;
+          const nullScore = -this.negamax(
+            evalBoard,
+            d - 1 - R,
+            -beta,
+            -beta + 1,
+            oppPlayer,
+            1,
+            false
+          );
+          if (nullScore >= beta && beta !== Infinity) {
+            iterationBestScore = beta;
+          }
+        }
 
-      // Alpha-Beta cutoff / bounds update
-      if (cand.finalScore > alpha) {
-        alpha = cand.finalScore;
-        rootBestCandidate = cand;
-        this.recordKillerMove(0, cand.evalRect);
+        for (let i = 0; i < topCandidates.length; i++) {
+          const cand = topCandidates[i];
+          const isTactical = this.isTacticalMove(cand);
+          let score;
+
+          // LMR: For moves with index >= 3 at depth >= 2 that are not captures/tactical, reduce search depth by 1
+          let reduction = 0;
+          if (i >= 3 && d >= 2 && !isTactical) {
+            reduction = 1;
+            this.stats.lmrReductions++;
+          }
+
+          if (i === 0) {
+            // PVS: Search first move with full [alpha, beta]
+            score = this.evaluateCandidateAtDepth(
+              cand,
+              d,
+              alpha,
+              beta,
+              evalPlayer,
+              oppPlayer,
+              safeEmptyCells
+            );
+          } else {
+            // PVS: Search subsequent moves with null window around alpha: [-alpha - 1, -alpha]
+            const nullAlpha = alpha;
+            const nullBeta = alpha + 1;
+
+            score = this.evaluateCandidateAtDepth(
+              cand,
+              d - reduction,
+              nullAlpha,
+              nullBeta,
+              evalPlayer,
+              oppPlayer,
+              safeEmptyCells
+            );
+
+            // Re-search with full window only if null window fails high
+            if (score > alpha) {
+              score = this.evaluateCandidateAtDepth(
+                cand,
+                d,
+                alpha,
+                beta,
+                evalPlayer,
+                oppPlayer,
+                safeEmptyCells
+              );
+            }
+          }
+
+          cand.finalScore = score;
+
+          if (score > iterationBestScore) {
+            iterationBestScore = score;
+            iterationBestCandidate = cand;
+          }
+          if (score > alpha) {
+            alpha = score;
+            this.recordKillerMove(0, cand.evalRect);
+          }
+        }
+
+        // Aspiration window evaluation: check fail-low or fail-high
+        if (d > 1) {
+          if (iterationBestScore <= prevScore - delta) {
+            // Fail-low: re-search with widened window
+            this.stats.aspirationRetries++;
+            alpha = -Infinity;
+            delta *= 2;
+            if (aspirationAttempts <= 2) {
+              continue;
+            }
+          } else if (iterationBestScore >= prevScore + delta) {
+            // Fail-high: re-search with widened window
+            this.stats.aspirationRetries++;
+            beta = Infinity;
+            delta *= 2;
+            if (aspirationAttempts <= 2) {
+              continue;
+            }
+          }
+        }
+
+        rootBestCandidate = iterationBestCandidate;
+        prevScore = iterationBestScore;
+        break;
       }
+
+      // Store current iteration result into Transposition Table
+      this.tt.store(
+        rootHash,
+        d,
+        prevScore,
+        TT_FLAG.EXACT,
+        rootBestCandidate.evalRect
+      );
     }
 
     // Re-rank Top 10 by finalScore
     topCandidates.sort((a, b) => b.finalScore - a.finalScore);
 
-    // Store root result into Transposition Table
-    this.tt.store(
-      rootHash,
-      this.maxSearchDepth,
-      rootBestCandidate.finalScore,
-      TT_FLAG.EXACT,
-      rootBestCandidate.evalRect
-    );
-
     // Build Principal Variation (PV)
-    this.stats.pv = [rootBestCandidate.evalRect];
+    const bestRealRow = isP1
+      ? 15 - (rootBestCandidate.evalRect.rowIndex + rootBestCandidate.evalRect.rectangleHeight)
+      : rootBestCandidate.evalRect.rowIndex;
+    const bestRealCol = isP1
+      ? 40 - (rootBestCandidate.evalRect.columnIndex + rootBestCandidate.evalRect.rectangleWidth)
+      : rootBestCandidate.evalRect.columnIndex;
+
+    const pvPly0 = {
+      rowIndex: bestRealRow,
+      columnIndex: bestRealCol,
+      rectangleHeight: rootBestCandidate.evalRect.rectangleHeight,
+      rectangleWidth: rootBestCandidate.evalRect.rectangleWidth,
+      score: rootBestCandidate.finalScore
+    };
+    this.stats.pv = [pvPly0];
+
+    // If opponent search found best response in TT, include in PV
+    if (this.stats.depth >= 2 && rootBestCandidate.testBoard) {
+      const childHash = computeZobristHash(rootBestCandidate.testBoard, oppPlayer);
+      const childEntry = this.tt.probe(childHash, this.stats.depth - 1, -Infinity, Infinity);
+      if (childEntry && childEntry.bestMove) {
+        const oppMv = childEntry.bestMove;
+        const oppRealRow = isP1
+          ? 15 - (oppMv.rowIndex + oppMv.rectangleHeight)
+          : oppMv.rowIndex;
+        const oppRealCol = isP1
+          ? 40 - (oppMv.columnIndex + oppMv.rectangleWidth)
+          : oppMv.columnIndex;
+        this.stats.pv.push({
+          rowIndex: oppRealRow,
+          columnIndex: oppRealCol,
+          rectangleHeight: oppMv.rectangleHeight,
+          rectangleWidth: oppMv.rectangleWidth,
+          score: childEntry.score
+        });
+      }
+    }
 
     const endTime = typeof performance !== "undefined" ? performance.now() : Date.now();
     this.stats.timeMs = Number((endTime - startTime).toFixed(2));

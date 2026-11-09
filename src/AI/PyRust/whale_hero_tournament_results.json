@@ -1,0 +1,318 @@
+{
+  "benchmark": "Whale 2.0 vs Hero Official Tournament",
+  "timestamp": "2026-11-09 21:43:07",
+  "total_matches": 30,
+  "num_pairs": 15,
+  "elapsed_seconds": 12.8,
+  "whale_2_wins": 20,
+  "hero_wins": 10,
+  "draws": 0,
+  "overall_winrate_pct": 66.67,
+  "whale_p1_winrate_pct": 80.0,
+  "whale_p2_winrate_pct": 53.33,
+  "avg_margin_cells": 22.43,
+  "avg_whale_cells": 279.33,
+  "avg_hero_cells": 256.9,
+  "matches": [
+    {
+      "seed": 5000,
+      "match_num": 1,
+      "whale_role": "P1",
+      "whale_score": 303,
+      "hero_score": 264,
+      "margin": 39,
+      "winner": "WHALE",
+      "turns": 41
+    },
+    {
+      "seed": 5000,
+      "match_num": 2,
+      "whale_role": "P2",
+      "whale_score": 301,
+      "hero_score": 190,
+      "margin": 111,
+      "winner": "WHALE",
+      "turns": 24
+    },
+    {
+      "seed": 5031,
+      "match_num": 3,
+      "whale_role": "P1",
+      "whale_score": 305,
+      "hero_score": 124,
+      "margin": 181,
+      "winner": "WHALE",
+      "turns": 15
+    },
+    {
+      "seed": 5031,
+      "match_num": 4,
+      "whale_role": "P2",
+      "whale_score": 234,
+      "hero_score": 311,
+      "margin": -77,
+      "winner": "HERO",
+      "turns": 17
+    },
+    {
+      "seed": 5062,
+      "match_num": 5,
+      "whale_role": "P1",
+      "whale_score": 302,
+      "hero_score": 266,
+      "margin": 36,
+      "winner": "WHALE",
+      "turns": 37
+    },
+    {
+      "seed": 5062,
+      "match_num": 6,
+      "whale_role": "P2",
+      "whale_score": 315,
+      "hero_score": 123,
+      "margin": 192,
+      "winner": "WHALE",
+      "turns": 20
+    },
+    {
+      "seed": 5093,
+      "match_num": 7,
+      "whale_role": "P1",
+      "whale_score": 312,
+      "hero_score": 257,
+      "margin": 55,
+      "winner": "WHALE",
+      "turns": 19
+    },
+    {
+      "seed": 5093,
+      "match_num": 8,
+      "whale_role": "P2",
+      "whale_score": 247,
+      "hero_score": 301,
+      "margin": -54,
+      "winner": "HERO",
+      "turns": 27
+    },
+    {
+      "seed": 5124,
+      "match_num": 9,
+      "whale_role": "P1",
+      "whale_score": 303,
+      "hero_score": 229,
+      "margin": 74,
+      "winner": "WHALE",
+      "turns": 31
+    },
+    {
+      "seed": 5124,
+      "match_num": 10,
+      "whale_role": "P2",
+      "whale_score": 196,
+      "hero_score": 330,
+      "margin": -134,
+      "winner": "HERO",
+      "turns": 23
+    },
+    {
+      "seed": 5155,
+      "match_num": 11,
+      "whale_role": "P1",
+      "whale_score": 368,
+      "hero_score": 131,
+      "margin": 237,
+      "winner": "WHALE",
+      "turns": 27
+    },
+    {
+      "seed": 5155,
+      "match_num": 12,
+      "whale_role": "P2",
+      "whale_score": 193,
+      "hero_score": 303,
+      "margin": -110,
+      "winner": "HERO",
+      "turns": 35
+    },
+    {
+      "seed": 5186,
+      "match_num": 13,
+      "whale_role": "P1",
+      "whale_score": 90,
+      "hero_score": 354,
+      "margin": -264,
+      "winner": "HERO",
+      "turns": 12
+    },
+    {
+      "seed": 5186,
+      "match_num": 14,
+      "whale_role": "P2",
+      "whale_score": 354,
+      "hero_score": 88,
+      "margin": 266,
+      "winner": "WHALE",
+      "turns": 16
+    },
+    {
+      "seed": 5217,
+      "match_num": 15,
+      "whale_role": "P1",
+      "whale_score": 305,
+      "hero_score": 217,
+      "margin": 88,
+      "winner": "WHALE",
+      "turns": 31
+    },
+    {
+      "seed": 5217,
+      "match_num": 16,
+      "whale_role": "P2",
+      "whale_score": 299,
+      "hero_score": 298,
+      "margin": 1,
+      "winner": "WHALE",
+      "turns": 46
+    },
+    {
+      "seed": 5248,
+      "match_num": 17,
+      "whale_role": "P1",
+      "whale_score": 301,
+      "hero_score": 266,
+      "margin": 35,
+      "winner": "WHALE",
+      "turns": 17
+    },
+    {
+      "seed": 5248,
+      "match_num": 18,
+      "whale_role": "P2",
+      "whale_score": 295,
+      "hero_score": 297,
+      "margin": -2,
+      "winner": "HERO",
+      "turns": 56
+    },
+    {
+      "seed": 5279,
+      "match_num": 19,
+      "whale_role": "P1",
+      "whale_score": 302,
+      "hero_score": 274,
+      "margin": 28,
+      "winner": "WHALE",
+      "turns": 37
+    },
+    {
+      "seed": 5279,
+      "match_num": 20,
+      "whale_role": "P2",
+      "whale_score": 294,
+      "hero_score": 304,
+      "margin": -10,
+      "winner": "HERO",
+      "turns": 31
+    },
+    {
+      "seed": 5310,
+      "match_num": 21,
+      "whale_role": "P1",
+      "whale_score": 295,
+      "hero_score": 293,
+      "margin": 2,
+      "winner": "WHALE",
+      "turns": 40
+    },
+    {
+      "seed": 5310,
+      "match_num": 22,
+      "whale_role": "P2",
+      "whale_score": 312,
+      "hero_score": 244,
+      "margin": 68,
+      "winner": "WHALE",
+      "turns": 18
+    },
+    {
+      "seed": 5341,
+      "match_num": 23,
+      "whale_role": "P1",
+      "whale_score": 296,
+      "hero_score": 302,
+      "margin": -6,
+      "winner": "HERO",
+      "turns": 28
+    },
+    {
+      "seed": 5341,
+      "match_num": 24,
+      "whale_role": "P2",
+      "whale_score": 306,
+      "hero_score": 272,
+      "margin": 34,
+      "winner": "WHALE",
+      "turns": 30
+    },
+    {
+      "seed": 5372,
+      "match_num": 25,
+      "whale_role": "P1",
+      "whale_score": 236,
+      "hero_score": 307,
+      "margin": -71,
+      "winner": "HERO",
+      "turns": 30
+    },
+    {
+      "seed": 5372,
+      "match_num": 26,
+      "whale_role": "P2",
+      "whale_score": 301,
+      "hero_score": 297,
+      "margin": 4,
+      "winner": "WHALE",
+      "turns": 32
+    },
+    {
+      "seed": 5403,
+      "match_num": 27,
+      "whale_role": "P1",
+      "whale_score": 304,
+      "hero_score": 245,
+      "margin": 59,
+      "winner": "WHALE",
+      "turns": 29
+    },
+    {
+      "seed": 5403,
+      "match_num": 28,
+      "whale_role": "P2",
+      "whale_score": 303,
+      "hero_score": 262,
+      "margin": 41,
+      "winner": "WHALE",
+      "turns": 24
+    },
+    {
+      "seed": 5434,
+      "match_num": 29,
+      "whale_role": "P1",
+      "whale_score": 334,
+      "hero_score": 244,
+      "margin": 90,
+      "winner": "WHALE",
+      "turns": 13
+    },
+    {
+      "seed": 5434,
+      "match_num": 30,
+      "whale_role": "P2",
+      "whale_score": 74,
+      "hero_score": 314,
+      "margin": -240,
+      "winner": "HERO",
+      "turns": 13
+    }
+  ]
+}

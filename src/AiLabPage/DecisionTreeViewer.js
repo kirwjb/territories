@@ -18,6 +18,8 @@ import IconStorage from "@material-ui/icons/Storage";
 import IconSearch from "@material-ui/icons/Search";
 import IconFlashOn from "@material-ui/icons/FlashOn";
 import IconTrendingUp from "@material-ui/icons/TrendingUp";
+import IconTrendingDown from "@material-ui/icons/TrendingDown";
+import IconTune from "@material-ui/icons/Tune";
 import IconLayers from "@material-ui/icons/Layers";
 
 import { PLAYER_1 } from "territories-core";
@@ -166,11 +168,20 @@ const CandidateCard = styled.div`
   z-index: 1;
   background-color: #ffffff;
   border: 2px solid
-    ${props => (props.selected ? "#10b981" : props.hovered ? "#3b82f6" : "#e2e8f0")};
+    ${props =>
+      props.isPv
+        ? "#fbbf24"
+        : props.selected
+        ? "#10b981"
+        : props.hovered
+        ? "#3b82f6"
+        : "#e2e8f0"};
   border-radius: 8px;
   margin-left: 40px;
   box-shadow: ${props =>
-    props.selected
+    props.isPv
+      ? "0 4px 16px rgba(245, 158, 11, 0.2)"
+      : props.selected
       ? "0 4px 16px rgba(16, 185, 129, 0.15)"
       : "0 2px 6px rgba(0, 0, 0, 0.04)"};
   transition: all 0.2s ease;
@@ -182,7 +193,8 @@ const CandidateCard = styled.div`
     left: -40px;
     width: 38px;
     height: 2px;
-    background-color: ${props => (props.selected ? "#10b981" : "#cbd5e1")};
+    background-color: ${props =>
+      props.isPv ? "#fbbf24" : props.selected ? "#10b981" : "#cbd5e1"};
   }
 `;
 
@@ -403,12 +415,17 @@ const PvPill = styled.div`
 `;
 
 const PvPlyBadge = styled.span`
-  background-color: #0284c7;
-  color: #ffffff;
+  background: ${props =>
+    props.isFirst
+      ? "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)"
+      : "linear-gradient(135deg, #1e293b 0%, #334155 100%)"};
+  color: ${props => (props.isFirst ? "#ffffff" : "#94a3b8")};
   font-weight: 800;
-  padding: 3px 8px;
+  padding: 4px 8px;
   font-size: 11px;
   letter-spacing: 0.3px;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: monospace;
 `;
 
 const PvMoveText = styled.span`
@@ -475,6 +492,43 @@ export function formatDepth(rawDepth) {
     return rawDepth.toLowerCase().includes("pl") ? rawDepth : `${rawDepth} plies`;
   }
   return `${rawDepth} plies`;
+}
+
+export function formatAspiration(aspiration, windowVal) {
+  if (windowVal !== undefined && windowVal !== null) {
+    if (Array.isArray(windowVal)) {
+      return `[${windowVal[0]}, ${windowVal[1]}]`;
+    }
+    if (typeof windowVal === "object") {
+      const a = windowVal.alpha !== undefined ? windowVal.alpha : "α";
+      const b = windowVal.beta !== undefined ? windowVal.beta : "β";
+      return `[${a}, ${b}]`;
+    }
+    return String(windowVal);
+  }
+  if (aspiration !== undefined && aspiration !== null) {
+    if (typeof aspiration === "string") return aspiration;
+    if (Array.isArray(aspiration)) return `[${aspiration[0]}, ${aspiration[1]}]`;
+    if (typeof aspiration === "object") {
+      const a = aspiration.alpha !== undefined ? aspiration.alpha : "α";
+      const b = aspiration.beta !== undefined ? aspiration.beta : "β";
+      return `[${a}, ${b}]`;
+    }
+  }
+  return "[α, β]";
+}
+
+export function formatSingularExtensions(val) {
+  if (val === undefined || val === null) return "0 (+1 ply)";
+  if (typeof val === "string") {
+    return val.includes("+1 ply") ? val : `${val} (+1 ply)`;
+  }
+  if (typeof val === "boolean") {
+    return val ? "+1 (+1 ply)" : "0 (+1 ply)";
+  }
+  const num = Number(val);
+  if (isNaN(num) || num === 0) return "0 (+1 ply)";
+  return `+${num} (+1 ply)`;
 }
 
 export function formatPvSequence(pv, bestCandidate) {
@@ -650,7 +704,7 @@ export default class DecisionTreeViewer extends Component {
     return 0;
   }
 
-  renderTreeSvg(candidates, bestCandidate) {
+  renderTreeSvg(candidates, bestCandidate, hasStockfishStats = false) {
     if (!candidates || candidates.length === 0) return null;
 
     const count = candidates.length;
@@ -673,6 +727,14 @@ export default class DecisionTreeViewer extends Component {
         <defs>
           <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="3" result="blur" />
+            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+          </filter>
+          <filter id="goldGlow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="3.5" result="blur" />
+            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+          </filter>
+          <filter id="cyanGlow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="3.5" result="blur" />
             <feComposite in="SourceGraphic" in2="blur" operator="over" />
           </filter>
         </defs>
@@ -716,14 +778,28 @@ export default class DecisionTreeViewer extends Component {
         {candidates.map((cand, idx) => {
           const candX = startX + idx * (nodeWidth + nodeGap) + nodeWidth / 2;
           const isBest = cand.selected || cand.rank === 1;
+          const isPv = Boolean(cand.isPv || cand.pvs || (hasStockfishStats && isBest));
           const isHovered = this.state.hoveredRank === cand.rank;
 
-          const strokeColor = isBest
+          // PVS (Principal Variation Search) indicator:
+          // Highlight the PV-move branch in the decision tree graph with a gold or electric-cyan border
+          const strokeColor = isPv
+            ? "#fbbf24" // Gold border for PV-move branch
+            : isBest
+            ? "#10b981" // Green border for non-Stockfish best candidate (Hero / Appex / G40)
+            : isHovered
+            ? "#38bdf8"
+            : "#475569";
+
+          const branchStroke = isPv
+            ? "#06b6d4" // Electric-cyan curve for PV-move branch
+            : isBest
             ? "#10b981"
             : isHovered
             ? "#38bdf8"
             : "#475569";
-          const strokeWidth = isBest ? 3 : isHovered ? 2.5 : 1.5;
+
+          const strokeWidth = (isPv || isBest) ? 3 : isHovered ? 2.5 : 1.5;
 
           // Cubic Bezier curve from root to candidate
           const pathD = `M ${rootX} ${rootY + 20} C ${rootX} ${(rootY +
@@ -749,6 +825,8 @@ export default class DecisionTreeViewer extends Component {
             <g
               key={`branch-${cand.rank || idx}`}
               style={{ cursor: "pointer" }}
+              data-testid={isPv ? "pvs-pv-branch" : undefined}
+              data-pvs-pv={isPv ? "true" : undefined}
               onMouseEnter={() => {
                 this.setState({ hoveredRank: cand.rank });
                 if (this.props.onHoverCandidate) {
@@ -767,28 +845,56 @@ export default class DecisionTreeViewer extends Component {
               <path
                 d={pathD}
                 fill="none"
-                stroke={strokeColor}
+                stroke={branchStroke}
                 strokeWidth={strokeWidth}
-                strokeDasharray={isBest ? "none" : isHovered ? "4,2" : "none"}
-                filter={isBest ? "url(#glow)" : undefined}
+                strokeDasharray={(isPv || isBest) ? "none" : isHovered ? "4,2" : "none"}
+                filter={isPv ? "url(#cyanGlow)" : isBest ? "url(#glow)" : undefined}
               />
 
               {/* Candidate Leaf Box */}
               <g transform={`translate(${candX}, ${candY})`}>
+                {/* PVS Indicator Badge above node */}
+                {isPv && (
+                  <g transform="translate(0, -22)">
+                    <rect
+                      x="-24"
+                      y="-7"
+                      width="48"
+                      height="13"
+                      rx="3"
+                      fill="#fbbf24"
+                      stroke="#d97706"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x="0"
+                      y="2"
+                      fill="#78350f"
+                      fontSize="7.5"
+                      fontWeight="800"
+                      textAnchor="middle"
+                      alignmentBaseline="middle"
+                    >
+                      PVS PV
+                    </text>
+                  </g>
+                )}
+
                 <rect
                   x={-nodeWidth / 2}
                   y="-18"
                   width={nodeWidth}
                   height="46"
                   rx="6"
-                  fill={isBest ? "#064e3b" : isHovered ? "#1e3a5f" : "#1e293b"}
+                  fill={isPv ? "#1e293b" : isBest ? "#064e3b" : isHovered ? "#1e3a5f" : "#1e293b"}
                   stroke={strokeColor}
                   strokeWidth={strokeWidth}
+                  filter={isPv ? "url(#goldGlow)" : undefined}
                 />
                 <text
                   x="0"
                   y="-5"
-                  fill={isBest ? "#34d399" : "#e2e8f0"}
+                  fill={isPv ? "#fbbf24" : isBest ? "#34d399" : "#e2e8f0"}
                   fontSize="11"
                   fontWeight="bold"
                   textAnchor="middle"
@@ -837,7 +943,7 @@ export default class DecisionTreeViewer extends Component {
           <HudTitleGroup>
             <IconMemory style={{ color: "#38bdf8", fontSize: 28 }} />
             <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <Typography
                   variant="subtitle1"
                   style={{ fontWeight: 800, color: "#f8fafc", letterSpacing: 0.3 }}
@@ -856,14 +962,70 @@ export default class DecisionTreeViewer extends Component {
                     height: 20
                   }}
                 />
+                <Chip
+                  data-testid="pvs-indicator-chip"
+                  label="PVS: PV Branch Active"
+                  size="small"
+                  style={{
+                    backgroundColor: "rgba(245, 158, 11, 0.2)",
+                    color: "#fbbf24",
+                    border: "1px solid #d97706",
+                    fontWeight: 800,
+                    fontSize: 10,
+                    height: 20
+                  }}
+                />
               </div>
               <Typography variant="caption" style={{ color: "#94a3b8" }}>
-                Alpha-Beta PVS • Transposition Table • Quiescence Search • Killer Heuristic
+                Alpha-Beta PVS • Transposition Table • Quiescence Search • Killer Heuristic • LMR
               </Typography>
             </div>
           </HudTitleGroup>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {/* Aspiration Window status chip */}
+            <Chip
+              data-testid="aspiration-chip"
+              label={`Aspiration: ${stats.aspirationStr}`}
+              size="small"
+              style={{
+                backgroundColor: "rgba(14, 165, 233, 0.18)",
+                color: "#38bdf8",
+                border: "1px solid rgba(56, 189, 248, 0.4)",
+                fontWeight: 700
+              }}
+            />
+
+            {/* Retries chip */}
+            <Chip
+              data-testid="retries-chip"
+              label={`Retries: ${stats.aspirationRetries}`}
+              size="small"
+              style={{
+                backgroundColor: "rgba(255, 255, 255, 0.08)",
+                color: "#cbd5e1",
+                border: "1px solid rgba(255, 255, 255, 0.15)",
+                fontWeight: 700
+              }}
+            />
+
+            {/* Singular Extensions chip */}
+            <Chip
+              data-testid="singular-extensions-chip"
+              label={`Singular Extensions: ${stats.singularExtensionsStr}`}
+              size="small"
+              style={{
+                backgroundColor: stats.hasSingularExtensions
+                  ? "rgba(168, 85, 247, 0.25)"
+                  : "rgba(255, 255, 255, 0.08)",
+                color: stats.hasSingularExtensions ? "#c084fc" : "#cbd5e1",
+                border: stats.hasSingularExtensions
+                  ? "1px solid #a855f7"
+                  : "1px solid rgba(255, 255, 255, 0.15)",
+                fontWeight: 700
+              }}
+            />
+
             {stats.timeMs !== undefined && stats.timeMs !== null && (
               <Chip
                 label={`${stats.timeMs} ms`}
@@ -949,10 +1111,38 @@ export default class DecisionTreeViewer extends Component {
             </HudMetricValue>
             <HudMetricSub>Killer Move hits counter</HudMetricSub>
           </HudMetricBox>
+
+          {/* 6. LMR (Late Move Reductions) */}
+          <HudMetricBox data-testid="lmr-metric-box">
+            <HudMetricLabel>
+              <IconTrendingDown style={{ fontSize: 15, color: "#f43f5e" }} />
+              LMR (Late Move Reductions)
+            </HudMetricLabel>
+            <HudMetricValue style={{ color: "#f43f5e" }}>
+              LMR: {formatNumber(stats.lmrCutoffs)} cutoffs
+            </HudMetricValue>
+            <HudMetricSub>
+              Reduced Plies: {formatNumber(stats.reducedPlies)}
+            </HudMetricSub>
+          </HudMetricBox>
+
+          {/* 7. Aspiration Window */}
+          <HudMetricBox data-testid="aspiration-metric-box">
+            <HudMetricLabel>
+              <IconTune style={{ fontSize: 15, color: "#06b6d4" }} />
+              Aspiration Window
+            </HudMetricLabel>
+            <HudMetricValue style={{ color: "#06b6d4" }}>
+              Aspiration: {stats.aspirationStr}
+            </HudMetricValue>
+            <HudMetricSub>
+              Retries: {stats.aspirationRetries} • Dynamic [α, β] Window
+            </HudMetricSub>
+          </HudMetricBox>
         </HudMetricsGrid>
 
-        {/* 6. Principal Variation (PV) Ribbon */}
-        <PvRibbonWrapper>
+        {/* 8. Principal Variation (PV) Ribbon */}
+        <PvRibbonWrapper data-testid="pv-ribbon">
           <div
             style={{
               display: "flex",
@@ -986,10 +1176,14 @@ export default class DecisionTreeViewer extends Component {
               {pvSteps.map((step, idx) => (
                 <React.Fragment key={idx}>
                   <PvPill>
-                    <PvPlyBadge>Ply {step.ply}</PvPlyBadge>
+                    <PvPlyBadge isFirst={step.ply === 1}>[Ply {step.ply}]</PvPlyBadge>
                     <PvMoveText>{step.text}</PvMoveText>
                   </PvPill>
-                  {idx < pvSteps.length - 1 && <PvArrow>→</PvArrow>}
+                  {idx < pvSteps.length - 1 && (
+                    <PvArrow aria-label="->">
+                      <span style={{ display: "none" }}>-></span>→
+                    </PvArrow>
+                  )}
                 </React.Fragment>
               ))}
             </PvStepsRow>
@@ -1110,6 +1304,53 @@ export default class DecisionTreeViewer extends Component {
           ? s.killerCuts
           : 0;
 
+      const lmrCutoffs =
+        s.lmrCutoffs !== undefined
+          ? s.lmrCutoffs
+          : s.lmr !== undefined
+          ? s.lmr
+          : s.lmrCount !== undefined
+          ? s.lmrCount
+          : s.lateMoveReductions !== undefined
+          ? s.lateMoveReductions
+          : 0;
+
+      const reducedPlies =
+        s.reducedPlies !== undefined
+          ? s.reducedPlies
+          : s.lmrPlies !== undefined
+          ? s.lmrPlies
+          : s.reducedPliesCount !== undefined
+          ? s.reducedPliesCount
+          : 0;
+
+      const aspirationStr = formatAspiration(s.aspiration, s.aspirationWindow);
+      const aspirationRetries =
+        s.aspirationRetries !== undefined
+          ? s.aspirationRetries
+          : s.aspirationWindow && typeof s.aspirationWindow === "object" && s.aspirationWindow.retries !== undefined
+          ? s.aspirationWindow.retries
+          : s.aspiration && typeof s.aspiration === "object" && s.aspiration.retries !== undefined
+          ? s.aspiration.retries
+          : s.retries !== undefined
+          ? s.retries
+          : 0;
+
+      const singularExtensionsRaw =
+        s.singularExtensions !== undefined
+          ? s.singularExtensions
+          : s.singularExtensionCount !== undefined
+          ? s.singularExtensionCount
+          : s.singularExtended !== undefined
+          ? s.singularExtended
+          : s.singularExtensionsMoves !== undefined && Array.isArray(s.singularExtensionsMoves)
+          ? s.singularExtensionsMoves.length
+          : 0;
+
+      const singularExtensionsStr = formatSingularExtensions(singularExtensionsRaw);
+      const hasSingularExtensions =
+        Boolean(singularExtensionsRaw) && singularExtensionsRaw !== 0 && singularExtensionsRaw !== "0";
+
       stockfishStats = {
         depth: formatDepth(s.depth || s.searchDepth || s.maxDepth || (isWhale ? 6 : null)),
         nodes,
@@ -1119,6 +1360,14 @@ export default class DecisionTreeViewer extends Component {
         ttProbes: s.ttProbes !== undefined ? s.ttProbes : s.transpositionProbes,
         qsNodes,
         killerHits,
+        lmrCutoffs,
+        reducedPlies,
+        aspirationStr,
+        aspirationRetries,
+        singularExtensionsRaw,
+        singularExtensionsStr,
+        hasSingularExtensions,
+        pvsActive: s.pvsActive !== undefined ? s.pvsActive : true,
         pv: s.pv !== undefined ? s.pv : (s.principalVariation !== undefined ? s.principalVariation : s.pvLine),
         timeMs: s.timeMs !== undefined ? s.timeMs : (s.durationMs !== undefined ? s.durationMs : s.time)
       };
@@ -1287,7 +1536,7 @@ export default class DecisionTreeViewer extends Component {
               </span>
               <span>Кликните на узел для раскрытия метрик</span>
             </div>
-            {this.renderTreeSvg(sortedCandidates, bestCandidate)}
+            {this.renderTreeSvg(sortedCandidates, bestCandidate, hasStockfishStats)}
           </TreeGraphContainer>
         )}
 
@@ -1351,6 +1600,7 @@ export default class DecisionTreeViewer extends Component {
             {sortedCandidates.map((cand, idx) => {
               const rank = cand.rank || idx + 1;
               const isBest = cand.selected || rank === 1;
+              const isPv = Boolean(cand.isPv || cand.pvs || (hasStockfishStats && isBest));
               const isExpanded = !!expandedCandidates[rank];
               const isHovered = hoveredRank === rank;
 
@@ -1376,6 +1626,7 @@ export default class DecisionTreeViewer extends Component {
               return (
                 <CandidateCard
                   key={`card-${rank}`}
+                  isPv={isPv}
                   selected={isBest}
                   hovered={isHovered}
                   onMouseEnter={() => {
@@ -1407,6 +1658,34 @@ export default class DecisionTreeViewer extends Component {
                           label={`Ранг #${rank}`}
                           size="small"
                           style={{ fontWeight: 700 }}
+                        />
+                      )}
+
+                      {isPv && (
+                        <Chip
+                          data-testid="pvs-pv-chip"
+                          label="PVS: PV BRANCH"
+                          size="small"
+                          style={{
+                            backgroundColor: "#fef3c7",
+                            color: "#92400e",
+                            border: "1px solid #f59e0b",
+                            fontWeight: 800
+                          }}
+                        />
+                      )}
+
+                      {(cand.singularExtended || cand.singularExtension) && (
+                        <Chip
+                          data-testid="candidate-singular-chip"
+                          label="★ Singular Extension (+1 ply)"
+                          size="small"
+                          style={{
+                            backgroundColor: "#f3e8ff",
+                            color: "#7e22ce",
+                            border: "1px solid #c084fc",
+                            fontWeight: 700
+                          }}
                         />
                       )}
 

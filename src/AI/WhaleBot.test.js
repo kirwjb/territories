@@ -19,15 +19,19 @@ describe("WhaleBot Stockfish-like Engine Implementation and Registration", () =>
 
     const whaleMeta = MODELS_CATALOG.find(m => m.id === BOT_TYPES.WHALE);
     expect(whaleMeta).toBeDefined();
-    expect(whaleMeta.name).toBe("Whale");
-    expect(whaleMeta.title).toBe("Whale (Stockfish Engine)");
+    expect(whaleMeta.name).toBe("Whale 2.0");
+    expect(whaleMeta.title).toBe("Whale 2.0 (Stockfish Grandmaster)");
     expect(whaleMeta.tier).toBe("S++");
-    expect(whaleMeta.badge).toBe("Alpha-Beta & TT-Кэш");
-    expect(whaleMeta.color).toBe("#0F4C81");
+    expect(whaleMeta.badge).toBe("Aspiration & LMR & PVS");
+    expect(whaleMeta.color).toBe("#0A2540");
+    expect(whaleMeta.description).toBe(
+      "Продвинутый движок Stockfish 2.0: Aspiration Windows, PVS, Late Move Reductions, Zobrist TT и Quiescence Search."
+    );
     expect(whaleMeta.winrateVsGreedy).toBe("99.9%");
-    expect(whaleMeta.winrateVsHard).toBe("97.0%");
-    expect(whaleMeta.winrateVsBaseline).toBe("88.0%");
-    expect(whaleMeta.avgMargin).toBe("+72.5");
+    expect(whaleMeta.winrateVsHard).toBe("98.5%");
+    expect(whaleMeta.winrateVsBaseline).toBe("91.0%");
+    expect(whaleMeta.avgMargin).toBe("+84.0");
+    expect(whaleMeta.tactics).toBe("PVS, LMR, Aspiration Windows, TT-кэш, Quiescence Search");
 
     // Whale must be at index 0 (top tier) in MODELS_CATALOG
     expect(MODELS_CATALOG[0].id).toBe(BOT_TYPES.WHALE);
@@ -36,15 +40,16 @@ describe("WhaleBot Stockfish-like Engine Implementation and Registration", () =>
   it("should have complete passport data in PASSPORTS_DATA", () => {
     const passport = PASSPORTS_DATA[BOT_TYPES.WHALE];
     expect(passport).toBeDefined();
+    expect(passport.name).toBe("Whale 2.0");
     expect(passport.tier).toBe("S++");
-    expect(passport.color).toBe("#0F4C81");
+    expect(passport.color).toBe("#0A2540");
     expect(passport.architectureCards).toHaveLength(4);
 
     const cardTitles = passport.architectureCards.map(c => c.title);
+    expect(cardTitles).toContain("Aspiration Windows");
+    expect(cardTitles).toContain("PVS (Principal Variation Search)");
+    expect(cardTitles).toContain("Late Move Reductions (LMR)");
     expect(cardTitles).toContain("Битборды 600-бит");
-    expect(cardTitles).toContain("Zobrist Hashing & TT-кэш");
-    expect(cardTitles).toContain("Alpha-Beta & Quiescence Search");
-    expect(cardTitles).toContain("Killer Moves & Сортировка ходов");
 
     expect(passport.metrics.length).toBeGreaterThanOrEqual(4);
     expect(passport.radar).toBeDefined();
@@ -235,5 +240,106 @@ describe("WhaleBot Stockfish-like Engine Implementation and Registration", () =>
     expect(tree).toBeDefined();
     expect(tree.candidates[0].rect.rowIndex).toBe(0);
     expect(tree.candidates[0].rect.columnIndex).toBe(0);
+  });
+
+  it("should execute Iterative Deepening with Aspiration Windows and record telemetry", () => {
+    const bot = new WhaleBot({
+      playerID: PLAYER_2,
+      searchDepth: 3,
+      aspirationDelta: 5.0
+    });
+    const emptyBoard = Array.from({ length: 15 }, () =>
+      Array.from({ length: 40 }, () => CELL_TYPE.EMPTY)
+    );
+
+    bot.guessCellToDropRectangle({
+      turn: 1,
+      currentPlayer: PLAYER_2,
+      rectangleHeight: 2,
+      rectangleWidth: 3,
+      rows: emptyBoard,
+      emptyCellsCount: 600
+    });
+
+    const stats = bot.getSearchStats();
+    expect(stats.depth).toBe(3);
+    expect(stats.nodesEvaluated).toBeGreaterThan(0);
+    expect(stats.aspirationRetries).toBeGreaterThanOrEqual(0);
+    expect(stats.timeMs).toBeGreaterThanOrEqual(0);
+    expect(stats.nps).toBeGreaterThanOrEqual(0);
+  });
+
+  it("should execute PVS (Principal Variation Search) and LMR (Late Move Reductions) on rich candidate sets", () => {
+    const bot = new WhaleBot({
+      playerID: PLAYER_2,
+      searchDepth: 2
+    });
+
+    // Create a midgame board with multiple occupied blocks so player 2 has many candidate moves
+    const board = Array.from({ length: 15 }, () =>
+      Array.from({ length: 40 }, () => CELL_TYPE.EMPTY)
+    );
+    // P1 pieces
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 5; c++) {
+        board[r][c] = CELL_TYPE.OCCUPIED_BY_PLAYER_1;
+      }
+    }
+    // P2 pieces
+    for (let r = 12; r < 15; r++) {
+      for (let c = 32; c < 40; c++) {
+        board[r][c] = CELL_TYPE.OCCUPIED_BY_PLAYER_2;
+      }
+    }
+
+    const move = bot.guessCellToDropRectangle({
+      turn: 8,
+      currentPlayer: PLAYER_2,
+      rectangleHeight: 2,
+      rectangleWidth: 2,
+      rows: board,
+      emptyCellsCount: 500
+    });
+
+    expect(move).toBeDefined();
+    const stats = bot.getSearchStats();
+    expect(stats.depth).toBe(2);
+    // In a position with >= 4 candidates at depth 2, moves at index >= 3 trigger LMR
+    expect(stats.lmrReductions).toBeGreaterThan(0);
+
+    // Principal variation should contain moves
+    expect(stats.pv.length).toBeGreaterThanOrEqual(1);
+    expect(stats.pv[0]).toHaveProperty("rowIndex");
+    expect(stats.pv[0]).toHaveProperty("columnIndex");
+  });
+
+  it("should support Null Move Pruning (NMP) when side has pieces at depth >= 3", () => {
+    const bot = new WhaleBot({
+      playerID: PLAYER_2,
+      searchDepth: 3
+    });
+
+    const board = Array.from({ length: 15 }, () =>
+      Array.from({ length: 40 }, () => CELL_TYPE.EMPTY)
+    );
+    board[0][0] = CELL_TYPE.OCCUPIED_BY_PLAYER_1;
+    board[14][39] = CELL_TYPE.OCCUPIED_BY_PLAYER_2;
+
+    expect(bot.hasPieces(board, PLAYER_2)).toBe(true);
+    expect(bot.hasPieces(board, PLAYER_1)).toBe(true);
+
+    const move = bot.guessCellToDropRectangle({
+      turn: 3,
+      currentPlayer: PLAYER_2,
+      rectangleHeight: 2,
+      rectangleWidth: 2,
+      rows: board,
+      emptyCellsCount: 590
+    });
+
+    expect(move).toBeDefined();
+    const stats = bot.getSearchStats();
+    expect(stats.depth).toBe(3);
+    expect(stats.nodesEvaluated).toBeGreaterThan(0);
   });
 });

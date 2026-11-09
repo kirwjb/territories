@@ -140,7 +140,7 @@ export default class ModelSelectionDrawer extends React.Component {
                           label="Tier S++"
                           size="small"
                           style={{
-                            backgroundColor: "#0F4C81",
+                            backgroundColor: "#0A2540",
                             color: "#ffffff",
                             fontWeight: 800,
                             fontSize: 10,

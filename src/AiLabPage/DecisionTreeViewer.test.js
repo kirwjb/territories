@@ -290,6 +290,157 @@ describe("DecisionTreeViewer", () => {
     expect(container.textContent).toContain("Principal Variation (PV) Ribbon");
   });
 
+  it("displays Stockfish 2.0 Grandmaster telemetry: Aspiration Window status, LMR cutoffs, PVS highlighting, and Singular Extensions", () => {
+    const mockTreeWithGrandmasterTelemetry = {
+      turn: 16,
+      player: PLAYER_1,
+      dices: [4, 3],
+      searchStats: {
+        depth: 8,
+        nodes: 84000,
+        nps: 950000,
+        aspirationWindow: [-50, 50],
+        aspirationRetries: 1,
+        lmrCutoffs: 18,
+        reducedPlies: 42,
+        singularExtensions: 3,
+        ttHitRate: 58.4,
+        qsNodes: 6200,
+        killerHits: 340,
+        timeMs: 88,
+        pv: [
+          { rect: { rowIndex: 4, columnIndex: 12, rectangleHeight: 3, rectangleWidth: 2 }, score: 85.0 },
+          { rect: { rowIndex: 7, columnIndex: 15, rectangleHeight: 2, rectangleWidth: 3 }, score: -40.0 },
+          { rect: { rowIndex: 10, columnIndex: 20, rectangleHeight: 4, rectangleWidth: 2 }, score: 65.0 }
+        ]
+      },
+      candidates: [
+        {
+          rank: 1,
+          selected: true,
+          singularExtended: true,
+          rect: { rowIndex: 4, columnIndex: 12, rectangleHeight: 3, rectangleWidth: 2 },
+          score: 85.0,
+          finalScore: 85.0
+        },
+        {
+          rank: 2,
+          selected: false,
+          rect: { rowIndex: 8, columnIndex: 14, rectangleHeight: 2, rectangleWidth: 2 },
+          score: 70.0,
+          finalScore: 70.0
+        }
+      ]
+    };
+
+    ReactDOM.render(
+      <DecisionTreeViewer
+        decisionTree={mockTreeWithGrandmasterTelemetry}
+        turn={16}
+        player={PLAYER_1}
+        dices={[4, 3]}
+      />,
+      container
+    );
+
+    // 1. Stockfish HUD exists
+    const hud = container.querySelector('[data-testid="stockfish-hud"]');
+    expect(hud).not.toBeNull();
+
+    // 2. Aspiration Window status & retries
+    expect(container.textContent).toContain("Aspiration: [-50, 50]");
+    expect(container.textContent).toContain("Retries: 1");
+    expect(container.querySelector('[data-testid="aspiration-chip"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="retries-chip"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="aspiration-metric-box"]')).not.toBeNull();
+
+    // 3. LMR (Late Move Reductions) counter
+    expect(container.textContent).toContain("LMR: 18 cutoffs");
+    expect(container.textContent).toContain("Reduced Plies: 42");
+    expect(container.querySelector('[data-testid="lmr-metric-box"]')).not.toBeNull();
+
+    // 4. PVS (Principal Variation Search) indicator
+    expect(container.textContent).toContain("PVS: PV Branch Active");
+    expect(container.querySelector('[data-testid="pvs-indicator-chip"]')).not.toBeNull();
+
+    // PVS-move branch highlighting in SVG decision tree graph with gold border (#fbbf24)
+    const pvBranchGroup = container.querySelector('[data-testid="pvs-pv-branch"]');
+    expect(pvBranchGroup).not.toBeNull();
+    expect(pvBranchGroup.getAttribute("data-pvs-pv")).toBe("true");
+    const goldRect = pvBranchGroup.querySelector('rect[stroke="#fbbf24"]');
+    expect(goldRect).not.toBeNull();
+    expect(pvBranchGroup.textContent).toContain("PVS PV");
+
+    // 5. Singular Extensions chip
+    expect(container.textContent).toContain("Singular Extensions: +3 (+1 ply)");
+    expect(container.querySelector('[data-testid="singular-extensions-chip"]')).not.toBeNull();
+    // Candidate-level singular extension chip
+    expect(container.textContent).toContain("★ Singular Extension (+1 ply)");
+    expect(container.querySelector('[data-testid="candidate-singular-chip"]')).not.toBeNull();
+
+    // 6. Enhanced PV Ribbon: sequence of plies with visual badges [Ply 1] -> [Ply 2] -> [Ply 3]
+    expect(container.textContent).toContain("[Ply 1]");
+    expect(container.textContent).toContain("[Ply 2]");
+    expect(container.textContent).toContain("[Ply 3]");
+    expect(container.textContent).toContain("->");
+    expect(container.textContent).toContain("→");
+  });
+
+  it("ensures backward compatibility for Hero, Appex, and G40 without Stockfish HUD", () => {
+    const heroTree = {
+      turn: 7,
+      player: PLAYER_2,
+      dices: [3, 5],
+      botType: "HERO",
+      candidates: [
+        {
+          rank: 1,
+          selected: true,
+          rect: { rowIndex: 5, columnIndex: 10, rectangleHeight: 3, rectangleWidth: 5 },
+          score: 120.0,
+          finalScore: 120.0,
+          breakdown: {
+            area: 15.0,
+            compactness: 10.0,
+            voronoiDelta: 20.0,
+            safeTerritory: 18.0,
+            spatialMatrix: 15.0,
+            frontier: 12.0,
+            oppChoke: 10.0,
+            bottleneck: 0.0,
+            loopCapture: 0.0
+          }
+        }
+      ]
+    };
+
+    ReactDOM.render(
+      <DecisionTreeViewer
+        decisionTree={heroTree}
+        botType="HERO"
+        turn={7}
+        player={PLAYER_2}
+        dices={[3, 5]}
+      />,
+      container
+    );
+
+    // Stockfish HUD must NOT be rendered for Hero bot
+    expect(container.querySelector('[data-testid="stockfish-hud"]')).toBeNull();
+    expect(container.textContent).not.toContain("Stockfish Engine Analysis");
+    expect(container.textContent).not.toContain("PVS: PV Branch Active");
+    expect(container.textContent).not.toContain("PVS PV");
+
+    // Must render standard best candidate with green border (#10b981)
+    expect(container.textContent).toContain("★ ВЫБРАННЫЙ ХОД / BEST");
+    const greenRect = container.querySelector('svg rect[stroke="#10b981"]');
+    expect(greenRect).not.toBeNull();
+
+    // 9 breakdown components must be visible
+    expect(container.textContent).toContain("Площадь (Area)");
+    expect(container.textContent).toContain("Компактность");
+  });
+
   it("captures decisionTree and searchStats in history when simulatorEngine runs with a bot providing getSearchStats", () => {
     // Run match between G40 and Greedy
     const result = simulateSingleMatch({

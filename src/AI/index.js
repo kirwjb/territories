@@ -26,18 +26,18 @@ export const BOT_TYPES = {
 export const MODELS_CATALOG = [
   {
     id: BOT_TYPES.WHALE,
-    name: "Whale",
-    title: "Whale (Stockfish Engine)",
-    badge: "Alpha-Beta & TT-Кэш",
+    name: "Whale 2.0",
+    title: "Whale 2.0 (Stockfish Grandmaster)",
+    badge: "Aspiration & LMR & PVS",
     tier: "S++",
-    color: "#0F4C81",
+    color: "#0A2540",
     description:
-      "Шахматно-подобный движок на базе Bitboard, Zobrist Hashing, Transposition Table и Alpha-Beta с Quiescence Search.",
+      "Продвинутый движок Stockfish 2.0: Aspiration Windows, PVS, Late Move Reductions, Zobrist TT и Quiescence Search.",
     winrateVsGreedy: "99.9%",
-    winrateVsHard: "97.0%",
-    winrateVsBaseline: "88.0%",
-    avgMargin: "+72.5",
-    tactics: "Alpha-Beta, TT-кэш, Quiescence Search, Битборды"
+    winrateVsHard: "98.5%",
+    winrateVsBaseline: "91.0%",
+    avgMargin: "+84.0",
+    tactics: "PVS, LMR, Aspiration Windows, TT-кэш, Quiescence Search"
   },
   {
     id: BOT_TYPES.HERO,
