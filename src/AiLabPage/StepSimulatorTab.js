@@ -23,6 +23,7 @@ import {
   BOARD_COLS
 } from "./simulatorEngine";
 import { CELL_TYPE } from "territories-core";
+import DecisionTreeViewer from "./DecisionTreeViewer";
 
 const Container = styled.div`
   display: flex;
@@ -117,7 +118,8 @@ export default class StepSimulatorTab extends Component {
     currentStepIndex: 0,
     isPlaying: false,
     speedIndex: 1,
-    matchData: null
+    matchData: null,
+    hoveredCandidate: null
   };
 
   playTimer = null;
@@ -273,7 +275,8 @@ export default class StepSimulatorTab extends Component {
       currentStepIndex,
       isPlaying,
       speedIndex,
-      matchData
+      matchData,
+      hoveredCandidate
     } = this.state;
 
     const history = matchData ? matchData.history : [];
@@ -397,6 +400,33 @@ export default class StepSimulatorTab extends Component {
                 strokeDasharray="4,2"
               />
             )}
+
+            {/* Highlight candidate move preview on hover from decision tree */}
+            {hoveredCandidate &&
+              (hoveredCandidate.rect || hoveredCandidate.move) &&
+              (() => {
+                const hRect = hoveredCandidate.rect || hoveredCandidate.move;
+                if (
+                  hRect.rowIndex !== undefined &&
+                  hRect.columnIndex !== undefined &&
+                  hRect.rowIndex !== -1 &&
+                  hRect.columnIndex !== -1
+                ) {
+                  return (
+                    <rect
+                      x={hRect.columnIndex * cellW}
+                      y={hRect.rowIndex * cellH}
+                      width={hRect.rectangleWidth * cellW}
+                      height={hRect.rectangleHeight * cellH}
+                      fill="rgba(56, 189, 248, 0.25)"
+                      stroke="#0284c7"
+                      strokeWidth="2"
+                      strokeDasharray="3,2"
+                    />
+                  );
+                }
+                return null;
+              })()}
           </BoardSvg>
 
           {/* Turn Slider */}
@@ -529,6 +559,16 @@ export default class StepSimulatorTab extends Component {
             </div>
           </Paper>
         )}
+
+        {/* Move Decision Tree / Beam Search Visualization */}
+        <DecisionTreeViewer
+          decisionTree={currentStep ? currentStep.decisionTree : null}
+          currentStep={currentStep}
+          turn={currentStep ? currentStep.turn : 0}
+          player={currentStep ? currentStep.player : null}
+          dices={currentStep ? currentStep.dices : [0, 0]}
+          onHoverCandidate={cand => this.setState({ hoveredCandidate: cand })}
+        />
       </Container>
     );
   }

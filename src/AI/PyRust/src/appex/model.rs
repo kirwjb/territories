@@ -20,7 +20,7 @@ use crate::appex::zoo::{
     PerimeterLurkerBot, PhaseShiftBot, WallBuilderBot,
 };
 use crate::game::{
-    generate_default_v2_matrix, select_move_spatial_slayer, Board, HeuristicWeights, MatchResult,
+    generate_default_v2_matrix, select_move_hero, select_move_spatial_slayer, Board, HeuristicWeights, MatchResult,
     Move, Mulberry32, Player, BOARD_HEIGHT, BOARD_WIDTH, TOTAL_CELLS,
 };
 use crate::selector::HeuristicParams;
@@ -293,6 +293,117 @@ impl ArchetypeBot for AppexBot {
     }
 }
 
+/// Autonomous Hero bot combining Appex adaptive profiling and 10-candidate tree lookahead.
+#[derive(Debug, Clone)]
+pub struct HeroBot {
+    pub profiler: EnemyProfiler,
+    pub weights: AppexWeights,
+    pub spatial_matrix: [f64; TOTAL_CELLS],
+    pub prev_board: Option<Board>,
+}
+
+impl HeroBot {
+    /// Constructs a new HeroBot with custom weights and spatial matrix.
+    pub fn new(weights: AppexWeights, spatial_matrix: [f64; TOTAL_CELLS]) -> Self {
+        Self {
+            profiler: EnemyProfiler::new(),
+            weights,
+            spatial_matrix,
+            prev_board: None,
+        }
+    }
+
+    /// Constructs the default HeroBot using calibrated weights and default matrix.
+    pub fn default_model() -> Self {
+        Self::new(AppexWeights::default(), generate_default_v2_matrix())
+    }
+
+    /// Computes the active weights vector for the given turn.
+    pub fn get_active_weights(&self, turn: usize) -> HeuristicWeights {
+        let probs = self.profiler.get_probabilities();
+        let entropy = self.profiler.normalized_entropy();
+        self.weights.compute_active_weights(turn, &probs, entropy)
+    }
+
+    /// Manually records and profiles an opponent move.
+    pub fn observe_opponent_move(
+        &mut self,
+        prev_board: &Board,
+        current_board: &Board,
+        enemy_move: &Move,
+        player: Player,
+    ) {
+        self.profiler.update(prev_board, current_board, enemy_move, player);
+        self.prev_board = Some(current_board.clone());
+    }
+
+    /// Selects optimal move with 180° rotation invariance, dynamic active weight blending,
+    /// and 10-candidate counter-attack threat probe.
+    pub fn select_move(
+        &mut self,
+        board: &Board,
+        player: Player,
+        d1: usize,
+        d2: usize,
+    ) -> Option<Move> {
+        // Automatic opponent move detection if previous board was recorded
+        if let Some(ref prev) = self.prev_board {
+            let opp = player.opponent();
+            if prev.turn != board.turn
+                && (board.score(opp) > prev.score(opp) || board.cells != prev.cells)
+            {
+                let opp_val = opp.cell_value();
+                let mut min_r = BOARD_HEIGHT;
+                let mut max_r = 0;
+                let mut min_c = BOARD_WIDTH;
+                let mut max_c = 0;
+                let mut found = false;
+                for r in 0..BOARD_HEIGHT {
+                    let row_off = r * BOARD_WIDTH;
+                    for c in 0..BOARD_WIDTH {
+                        if board.cells[row_off + c] == opp_val && prev.cells[row_off + c] != opp_val {
+                            min_r = min_r.min(r);
+                            max_r = max_r.max(r);
+                            min_c = min_c.min(c);
+                            max_c = max_c.max(c);
+                            found = true;
+                        }
+                    }
+                }
+                if found && max_r >= min_r && max_c >= min_c {
+                    let h = max_r - min_r + 1;
+                    let w = max_c - min_c + 1;
+                    let opp_mv = Move::new(min_r, min_c, h, w);
+                    self.profiler.update(prev, board, &opp_mv, opp);
+                }
+            }
+        }
+
+        let active_weights = self.get_active_weights(board.turn);
+        let chosen_move = select_move_hero(
+            board,
+            player,
+            d1,
+            d2,
+            &active_weights,
+            &self.spatial_matrix,
+        );
+
+        self.prev_board = Some(board.clone());
+        chosen_move
+    }
+}
+
+impl ArchetypeBot for HeroBot {
+    fn select_move(&mut self, board: &Board, player: Player, d1: usize, d2: usize) -> Option<Move> {
+        self.select_move(board, player, d1, d2)
+    }
+
+    fn name(&self) -> &'static str {
+        "HeroBot"
+    }
+}
+
 /// Frozen Argon-4 champion bot for benchmark sparring.
 pub struct Argon4OpponentBot {
     pub weights: HeuristicWeights,
@@ -343,6 +454,7 @@ pub fn make_opponent_bot(opponent_name: &str, seed: u32) -> Box<dyn ArchetypeBot
             seed,
         )),
         "g40" | "G40" | "argon4" | "argon" | "champ" => Box::new(Argon4OpponentBot::new(seed)),
+        "hero" | "herobot" => Box::new(HeroBot::default_model()),
         _ => Box::new(GreedyMaxAreaBot::new(seed)),
     }
 }
@@ -399,6 +511,83 @@ pub fn simulate_appex_match(
 
             if current_player != appex_player {
                 appex.observe_opponent_move(&prev_board, &board, &mv, current_player);
+            }
+        } else {
+            passes += 1;
+        }
+
+        if board.p1_score > 300 || board.p2_score > 300 {
+            break;
+        }
+
+        turn += 1;
+    }
+
+    let winner = if board.p1_score > board.p2_score {
+        Some(Player::Player1)
+    } else if board.p2_score > board.p1_score {
+        Some(Player::Player2)
+    } else {
+        None
+    };
+
+    MatchResult {
+        winner,
+        p1_score: board.p1_score,
+        p2_score: board.p2_score,
+        turns: turn.min(max_turns),
+    }
+}
+
+/// Simulates a complete headless match between HeroBot and any opponent.
+pub fn simulate_hero_match(
+    hero_player: Player,
+    hero: &mut HeroBot,
+    opponent_name: &str,
+    seed: u32,
+    max_turns: usize,
+) -> MatchResult {
+    let mut rng = Mulberry32::new(seed);
+    let mut board = Board::new();
+    let mut passes = 0;
+    let mut turn = 1;
+
+    let mut opp_bot = make_opponent_bot(opponent_name, seed ^ 0x9e3779b9);
+
+    while passes < 4 && turn <= max_turns {
+        board.turn = turn;
+        let current_player = if turn % 2 == 1 {
+            Player::Player1
+        } else {
+            Player::Player2
+        };
+
+        let mut chosen_move = None;
+        for _ in 0..3 {
+            let d1 = rng.roll_die();
+            let d2 = rng.roll_die();
+            let mv = if current_player == hero_player {
+                hero.select_move(&board, current_player, d1, d2)
+            } else {
+                opp_bot.select_move(&board, current_player, d1, d2)
+            };
+            if mv.is_some() {
+                chosen_move = mv;
+                break;
+            }
+        }
+
+        if let Some(mv) = chosen_move {
+            passes = 0;
+            let prev_board = board.clone();
+            board.apply_move(current_player, &mv);
+
+            if board.p1_score > 0 && board.p2_score > 0 {
+                board.apply_closed_loops();
+            }
+
+            if current_player != hero_player {
+                hero.observe_opponent_move(&prev_board, &board, &mv, current_player);
             }
         } else {
             passes += 1;

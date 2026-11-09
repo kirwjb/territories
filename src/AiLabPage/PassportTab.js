@@ -359,6 +359,79 @@ export default class PassportTab extends Component {
     );
   }
 
+  renderHeroDeepDive() {
+    return (
+      <DeepDiveCard>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+          <IconTimeline style={{ color: "#E74C3C", fontSize: 24 }} />
+          <Typography variant="h6" style={{ fontWeight: 800, color: "#1E293B" }}>
+            Архитектура Hero: Дерево решений (Top-10) и 2-Ply Контругрозы
+          </Typography>
+        </div>
+        <Typography variant="body2" color="textSecondary" style={{ marginBottom: 14 }}>
+          Модель наследует адаптивное профилирование противника из Appex и выполняет двухуровневый лучевой поиск (Beam Search k=10) с оценкой ответных угроз противника.
+        </Typography>
+
+        {/* Math & Search Formula */}
+        <Typography variant="subtitle2" style={{ fontWeight: 700, color: "#334155" }}>
+          Формула выбора хода в дереве решений:
+        </Typography>
+        <MathFormulaBox>
+          Score_final(c) = Score_1ply(c | W_active) - Penalty_2ply(c)
+          {"\n"}
+          где c ∈ Top-10 candidates по 1-ply скору
+          {"\n"}
+          Penalty_2ply(c) = ThreatCells(c) · 6.5 (фильтрация контрударов противника)
+          {"\n"}
+          W_active интерполируется из Appex с базовым якорем G40 ≥ 35%
+        </MathFormulaBox>
+
+        {/* Search Pipeline Table */}
+        <Typography variant="subtitle2" style={{ fontWeight: 700, color: "#334155", marginTop: 18, marginBottom: 8 }}>
+          Конвейер принятия решений (Hero Pipeline):
+        </Typography>
+        <div style={{ overflowX: "auto" }}>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell style={{ fontWeight: 700 }}>Этап</TableCell>
+                <TableCell style={{ fontWeight: 700 }}>Ширина</TableCell>
+                <TableCell style={{ fontWeight: 700 }}>Механизм</TableCell>
+                <TableCell style={{ fontWeight: 700 }}>Цель</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              <TableRow hover>
+                <TableCell style={{ fontWeight: 700, color: "#E74C3C" }}>1. Генерация</TableCell>
+                <TableCell>Все легальные</TableCell>
+                <TableCell>findPotentiallyOccupiedRectangles (обе ориентации)</TableCell>
+                <TableCell>Полное покрытие пространства ходов</TableCell>
+              </TableRow>
+              <TableRow hover>
+                <TableCell style={{ fontWeight: 700, color: "#FB6542" }}>2. 1-Ply Beam</TableCell>
+                <TableCell>Top-10</TableCell>
+                <TableCell>9 эвристик: Voronoi, Choke, Frontier, Loops, Matrix</TableCell>
+                <TableCell>Отбор наиболее перспективных ветвей</TableCell>
+              </TableRow>
+              <TableRow hover>
+                <TableCell style={{ fontWeight: 700, color: "#9B59B6" }}>3. 2-Ply Threat</TableCell>
+                <TableCell>10 кандидатов</TableCell>
+                <TableCell>Анализ контактных пустот и пинцетов соперника</TableCell>
+                <TableCell>Штрафование уязвимостей и коридоров</TableCell>
+              </TableRow>
+              <TableRow hover>
+                <TableCell style={{ fontWeight: 700, color: "#27AE60" }}>4. Выбор хода</TableCell>
+                <TableCell>1 лучший</TableCell>
+                <TableCell>Максимизация Score_final с сохранением дерева</TableCell>
+                <TableCell>Передача decisionTree в симулятор и UI</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
+      </DeepDiveCard>
+    );
+  }
+
   render() {
     const { selectedModelId } = this.state;
     const {
@@ -557,7 +630,8 @@ export default class PassportTab extends Component {
           ))}
         </MetricsGrid>
 
-        {/* Model-Specific Deep Dive (Appex or G40) */}
+        {/* Model-Specific Deep Dive (Hero, Appex or G40) */}
+        {selectedModelId === BOT_TYPES.HERO && this.renderHeroDeepDive()}
         {selectedModelId === BOT_TYPES.APPEX && this.renderAppexDeepDive()}
         {(selectedModelId === BOT_TYPES.G40 || selectedModelId === "ARGON_4") &&
           this.renderG40DeepDive()}

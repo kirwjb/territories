@@ -6,7 +6,7 @@ pub mod tree;
 pub mod appex;
 
 pub use game::{
-    generate_default_v2_matrix, select_move, simulate_match, Board, BotType, HeuristicWeights,
+    generate_default_v2_matrix, select_move, select_move_hero, simulate_match, Board, BotType, HeuristicWeights,
     MatchResult, Move, Mulberry32, Player, BOARD_HEIGHT, BOARD_WIDTH, EMPTY, PLAYER_1, PLAYER_2,
     TOTAL_CELLS,
 };
@@ -37,6 +37,8 @@ fn parse_bot_type(s: &str) -> PyResult<BotType> {
         Ok(BotType::Fast)
     } else if lower.contains("legacy") || lower == "hard" || lower == "hardbot" {
         Ok(BotType::LegacyHard)
+    } else if lower.contains("hero") {
+        Ok(BotType::Hero)
     } else if lower.contains("slayer")
         || lower.contains("spatial")
         || lower == "v2"
@@ -134,6 +136,95 @@ fn select_move_spatial_slayer_with_score(
         Some((real_mv, score))
     } else {
         select_move_spatial_slayer_with_score_p2(board, d1, d2, weights, matrix)
+    }
+}
+
+/// Helper to select a move and its score using the Hero policy (Top-10 beam) from Player 2 perspective.
+fn select_move_hero_with_score_p2(
+    board: &Board,
+    d1: usize,
+    d2: usize,
+    weights: &HeuristicWeights,
+    matrix: &[f64; TOTAL_CELLS],
+) -> Option<(Move, f64)> {
+    let all_rects = board.generate_legal_moves(Player::Player2, d1, d2);
+    if all_rects.is_empty() {
+        return None;
+    }
+
+    let mut empty_cells = 0;
+    let mut p1_max_col = 0;
+    let mut p2_min_col = BOARD_WIDTH;
+
+    for r in 0..BOARD_HEIGHT {
+        let row_offset = r * BOARD_WIDTH;
+        for c in 0..BOARD_WIDTH {
+            let cell = board.cells[row_offset + c];
+            if cell == EMPTY {
+                empty_cells += 1;
+            } else if cell == PLAYER_1 {
+                if c > p1_max_col {
+                    p1_max_col = c;
+                }
+            } else if cell == PLAYER_2 && c < p2_min_col {
+                p2_min_col = c;
+            }
+        }
+    }
+
+    let is_opening = empty_cells > 490;
+    let has_contact = p2_min_col <= p1_max_col + 3;
+
+    let mut scored_candidates: Vec<(Move, f64)> = all_rects
+        .iter()
+        .map(|&rect| {
+            let score = game::evaluate_move_v2(board, &rect, weights, matrix);
+            (rect, score)
+        })
+        .collect();
+
+    scored_candidates.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+
+    let top_count = scored_candidates.len().min(10);
+    let mut best_cand = scored_candidates[0].0;
+    let mut best_total_score = -f64::INFINITY;
+
+    for cand in scored_candidates.iter().take(top_count) {
+        let mut adjusted_score = cand.1;
+
+        if has_contact || !is_opening {
+            let opp_threat = game::evaluate_counter_threat(board, cand.0.r, cand.0.c, cand.0.h, cand.0.w);
+            if opp_threat > 0 {
+                adjusted_score -= (opp_threat as f64) * (weights.weight_deny_capture * 0.8);
+            }
+        }
+
+        if adjusted_score > best_total_score {
+            best_total_score = adjusted_score;
+            best_cand = cand.0;
+        }
+    }
+
+    Some((best_cand, best_total_score))
+}
+
+/// Helper to select a move and its score using Hero policy for either player.
+fn select_move_hero_with_score(
+    board: &Board,
+    player: Player,
+    d1: usize,
+    d2: usize,
+    weights: &HeuristicWeights,
+    matrix: &[f64; TOTAL_CELLS],
+) -> Option<(Move, f64)> {
+    if player == Player::Player1 {
+        let rotated = board.rotate_board_180();
+        let (rot_mv, score) =
+            select_move_hero_with_score_p2(&rotated, d1, d2, weights, matrix)?;
+        let real_mv = Board::inverse_move_180(&rot_mv);
+        Some((real_mv, score))
+    } else {
+        select_move_hero_with_score_p2(board, d1, d2, weights, matrix)
     }
 }
 
@@ -276,14 +367,17 @@ pub fn evaluate_population_ffi<'py>(
 
 /// 3. Move Inference FFI.
 /// Evaluates and selects the optimal move from the current board state under <2.0 ms SLA.
-/// Returns `(r0, c0, h, w, score)`.
+/// Returns `(r0, c0, h, w, score)`. Supports Hero policy and Top-10 beam search.
 #[pyfunction]
+#[pyo3(signature = (board_cells, d1, d2, weights, bot_type=None, top_k=None))]
 pub fn select_move_ffi(
     py: Python<'_>,
     board_cells: Vec<u8>,
     d1: usize,
     d2: usize,
     weights: Vec<f64>,
+    bot_type: Option<&Bound<'_, PyAny>>,
+    top_k: Option<usize>,
 ) -> PyResult<(usize, usize, usize, usize, f64)> {
     let board = board_from_cells(&board_cells)?;
     let hw = HeuristicWeights::from_slice(&weights);
@@ -298,8 +392,31 @@ pub fn select_move_ffi(
         Player::Player2
     };
 
+    let mut is_hero = false;
+    if let Some(ref bt) = bot_type {
+        if let Ok(s) = bt.extract::<String>() {
+            let lower = s.to_lowercase();
+            if lower.contains("hero") {
+                is_hero = true;
+            }
+        } else if let Ok(k) = bt.extract::<usize>() {
+            if k >= 10 {
+                is_hero = true;
+            }
+        }
+    }
+    if let Some(k) = top_k {
+        if k >= 10 {
+            is_hero = true;
+        }
+    }
+
     let result = py.allow_threads(|| {
-        select_move_spatial_slayer_with_score(&board, player, d1, d2, &hw, &matrix)
+        if is_hero {
+            select_move_hero_with_score(&board, player, d1, d2, &hw, &matrix)
+        } else {
+            select_move_spatial_slayer_with_score(&board, player, d1, d2, &hw, &matrix)
+        }
     });
 
     if let Some((mv, score)) = result {
@@ -310,13 +427,17 @@ pub fn select_move_ffi(
 }
 
 /// 4. Export Decision Search Tree to Graphviz (.dot) format.
+/// Supports configurable `top_k` (up to 10) or bot_type="hero".
 #[pyfunction]
+#[pyo3(signature = (board_cells, d1, d2, weights, out_path, top_k=None, bot_type=None))]
 pub fn export_tree_dot(
     board_cells: Vec<u8>,
     d1: usize,
     d2: usize,
     weights: Vec<f64>,
     out_path: &str,
+    top_k: Option<&Bound<'_, PyAny>>,
+    bot_type: Option<&str>,
 ) -> PyResult<()> {
     let board = board_from_cells(&board_cells)?;
     let hw = HeuristicWeights::from_slice(&weights);
@@ -330,7 +451,23 @@ pub fn export_tree_dot(
         Player::Player2
     };
 
-    let tree = DecisionTree::build(&board, player, d1, d2, &hw, &matrix, 4);
+    let mut k: usize = 4;
+    if let Some(ref tk) = top_k {
+        if let Ok(val) = tk.extract::<usize>() {
+            k = val;
+        } else if let Ok(s) = tk.extract::<String>() {
+            if s.to_lowercase().contains("hero") {
+                k = 10;
+            }
+        }
+    }
+    if let Some(bt) = bot_type {
+        if bt.to_lowercase().contains("hero") {
+            k = 10;
+        }
+    }
+
+    let tree = DecisionTree::build(&board, player, d1, d2, &hw, &matrix, k);
     let dot_str = export_to_dot(&tree);
 
     std::fs::write(out_path, dot_str).map_err(|e| {
@@ -341,13 +478,17 @@ pub fn export_tree_dot(
 }
 
 /// 5. Export Decision Search Tree to JSON format.
+/// Supports configurable `top_k` (up to 10) or bot_type="hero".
 #[pyfunction]
+#[pyo3(signature = (board_cells, d1, d2, weights, out_path, top_k=None, bot_type=None))]
 pub fn export_tree_json(
     board_cells: Vec<u8>,
     d1: usize,
     d2: usize,
     weights: Vec<f64>,
     out_path: &str,
+    top_k: Option<&Bound<'_, PyAny>>,
+    bot_type: Option<&str>,
 ) -> PyResult<()> {
     let board = board_from_cells(&board_cells)?;
     let hw = HeuristicWeights::from_slice(&weights);
@@ -361,7 +502,23 @@ pub fn export_tree_json(
         Player::Player2
     };
 
-    let tree = DecisionTree::build(&board, player, d1, d2, &hw, &matrix, 4);
+    let mut k: usize = 4;
+    if let Some(ref tk) = top_k {
+        if let Ok(val) = tk.extract::<usize>() {
+            k = val;
+        } else if let Ok(s) = tk.extract::<String>() {
+            if s.to_lowercase().contains("hero") {
+                k = 10;
+            }
+        }
+    }
+    if let Some(bt) = bot_type {
+        if bt.to_lowercase().contains("hero") {
+            k = 10;
+        }
+    }
+
+    let tree = DecisionTree::build(&board, player, d1, d2, &hw, &matrix, k);
     let json_str = export_to_json(&tree);
 
     std::fs::write(out_path, json_str).map_err(|e| {
@@ -558,6 +715,43 @@ pub fn simulate_appex_match_ffi(
     Ok((winner_u8, res.p1_score, res.p2_score, res.turns))
 }
 
+/// 8b. Hero Headless Match Simulation FFI.
+/// Releases GIL with `py.allow_threads` during execution.
+/// Returns `(winner_u8, p1_score, p2_score, turns)`.
+#[pyfunction]
+#[pyo3(signature = (hero_player, opp_type, seed, counter_weights=None, max_turns=None))]
+pub fn simulate_hero_match_ffi(
+    py: Python<'_>,
+    hero_player: u8,
+    opp_type: &str,
+    seed: u32,
+    counter_weights: Option<Vec<Vec<f64>>>,
+    max_turns: Option<usize>,
+) -> PyResult<(Option<u8>, u16, u16, usize)> {
+    let player = if hero_player == 1 {
+        Player::Player1
+    } else {
+        Player::Player2
+    };
+    let turns_limit = max_turns.unwrap_or(80);
+    let default_matrix = generate_default_v2_matrix();
+
+    let res = py.allow_threads(|| {
+        let mut appex_weights = AppexWeights::default();
+        if let Some(cw) = counter_weights {
+            for (i, params) in cw.iter().enumerate().take(4) {
+                appex_weights.counter_weights[i] =
+                    HeuristicWeights::from(&HeuristicParams::from_slice(params));
+            }
+        }
+        let mut hero = HeroBot::new(appex_weights, default_matrix);
+        simulate_hero_match(player, &mut hero, opp_type, seed, turns_limit)
+    });
+
+    let winner_u8 = res.winner.map(|p| p.cell_value());
+    Ok((winner_u8, res.p1_score, res.p2_score, res.turns))
+}
+
 /// 9. Appex Counter-Population Evaluation FFI.
 /// Evaluates candidate counter-weights across mirrored CRN seeds in parallel using Rayon.
 /// Releases GIL with `py.allow_threads`. Preserves input-to-output index order determinism.
@@ -642,6 +836,7 @@ fn pyrust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(save_weights_file, m)?)?;
     m.add_function(wrap_pyfunction!(load_weights_file, m)?)?;
     m.add_function(wrap_pyfunction!(simulate_appex_match_ffi, m)?)?;
+    m.add_function(wrap_pyfunction!(simulate_hero_match_ffi, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_appex_counter_population_ffi, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_counter_population_ffi, m)?)?;
 

@@ -1345,6 +1345,7 @@ pub enum BotType {
     Fast,
     LegacyHard,
     SpatialSlayer,
+    Hero,
 }
 
 /// GreedyBot: Area maximizer with deterministic tie-breaking (smallest r, smallest c).
@@ -1682,6 +1683,95 @@ fn select_move_spatial_slayer_as_p2(
     Some(best_cand)
 }
 
+/// HeroBot: Evaluates Top-10 candidate beam with 2-ply counter-attack threat probe.
+pub fn select_move_hero(
+    board: &Board,
+    player: Player,
+    d1: usize,
+    d2: usize,
+    weights: &HeuristicWeights,
+    matrix: &[f64; TOTAL_CELLS],
+) -> Option<Move> {
+    if player == Player::Player1 {
+        let rotated = board.rotate_board_180();
+        let rot_mv = select_move_hero_as_p2(&rotated, d1, d2, weights, matrix)?;
+        return Some(Board::inverse_move_180(&rot_mv));
+    }
+    select_move_hero_as_p2(board, d1, d2, weights, matrix)
+}
+
+fn select_move_hero_as_p2(
+    board: &Board,
+    d1: usize,
+    d2: usize,
+    weights: &HeuristicWeights,
+    matrix: &[f64; TOTAL_CELLS],
+) -> Option<Move> {
+    let all_rects = board.generate_legal_moves(Player::Player2, d1, d2);
+    if all_rects.is_empty() {
+        return None;
+    }
+
+    // Board analysis for contact and opening phase
+    let mut empty_cells = 0;
+    let mut p1_max_col = 0;
+    let mut p2_min_col = BOARD_WIDTH;
+
+    for r in 0..BOARD_HEIGHT {
+        let row_offset = r * BOARD_WIDTH;
+        for c in 0..BOARD_WIDTH {
+            let cell = board.cells[row_offset + c];
+            if cell == EMPTY {
+                empty_cells += 1;
+            } else if cell == PLAYER_1 {
+                if c > p1_max_col {
+                    p1_max_col = c;
+                }
+            } else if cell == PLAYER_2 && c < p2_min_col {
+                p2_min_col = c;
+            }
+        }
+    }
+
+    let is_opening = empty_cells > 490;
+    let has_contact = p2_min_col <= p1_max_col + 3;
+
+    // Score all candidates
+    let mut scored_candidates: Vec<(Move, f64)> = all_rects
+        .iter()
+        .map(|&rect| {
+            let score = evaluate_move_v2(board, &rect, weights, matrix);
+            (rect, score)
+        })
+        .collect();
+
+    // Sort descending by score (stable sort preserving row-major ordering)
+    scored_candidates.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+
+    // Top-10 2-Ply Counter-Attack Lookahead
+    let top_count = scored_candidates.len().min(10);
+    let mut best_cand = scored_candidates[0].0;
+    let mut best_total_score = -f64::INFINITY;
+
+    for cand in scored_candidates.iter().take(top_count) {
+        let mut adjusted_score = cand.1;
+
+        if has_contact || !is_opening {
+            let opp_threat = evaluate_counter_threat(board, cand.0.r, cand.0.c, cand.0.h, cand.0.w);
+            if opp_threat > 0 {
+                adjusted_score -= (opp_threat as f64) * (weights.weight_deny_capture * 0.8);
+            }
+        }
+
+        if adjusted_score > best_total_score {
+            best_total_score = adjusted_score;
+            best_cand = cand.0;
+        }
+    }
+
+    Some(best_cand)
+}
+
 /// Dispatches move selection based on the bot type.
 pub fn select_move(
     bot: BotType,
@@ -1703,6 +1793,13 @@ pub fn select_move(
             let w = weights.unwrap_or(&default_weights);
             let m = matrix.unwrap_or(&default_matrix);
             select_move_spatial_slayer(board, player, d1, d2, w, m)
+        }
+        BotType::Hero => {
+            let default_weights = HeuristicWeights::default();
+            let default_matrix = generate_default_v2_matrix();
+            let w = weights.unwrap_or(&default_weights);
+            let m = matrix.unwrap_or(&default_matrix);
+            select_move_hero(board, player, d1, d2, w, m)
         }
     }
 }
@@ -1827,6 +1924,41 @@ pub fn simulate_match(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_hero_bot_move_selection_and_simulation() {
+        let mut b = Board::new();
+        fill_rect(&mut b, 0, 0, 2, 2, PLAYER_1);
+        b.p1_score = 4;
+        fill_rect(&mut b, 13, 38, 2, 2, PLAYER_2);
+        b.p2_score = 4;
+
+        let weights = HeuristicWeights::default();
+        let matrix = generate_default_v2_matrix();
+
+        let mv2 = select_move_hero(&b, Player::Player2, 2, 3, &weights, &matrix);
+        assert!(mv2.is_some());
+        let m2 = mv2.unwrap();
+        assert!(b.generate_legal_moves(Player::Player2, 2, 3).contains(&m2));
+
+        let mv1 = select_move_hero(&b, Player::Player1, 2, 3, &weights, &matrix);
+        assert!(mv1.is_some());
+        let m1 = mv1.unwrap();
+        assert!(b.generate_legal_moves(Player::Player1, 2, 3).contains(&m1));
+
+        let res = simulate_match(
+            BotType::Hero,
+            BotType::SpatialSlayer,
+            Some(42),
+            20,
+            None,
+            None,
+            None,
+            None,
+        );
+        assert!(res.turns > 0);
+        assert!(res.p1_score > 0 || res.p2_score > 0);
+    }
 
     #[test]
     fn test_mulberry32_prng_seed_123456789_exact_parity() {

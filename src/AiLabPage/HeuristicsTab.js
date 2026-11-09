@@ -8,6 +8,7 @@ import MenuItem from "../libs/territories-ui/MenuItem";
 
 import weightsData from "../AI/weights.json";
 import appexWeightsData from "../AI/appex_weights.json";
+import heroWeightsData from "../AI/hero_weights.json";
 import { DEFAULT_V2_WEIGHTS } from "../AI/SpatialSlayerBot";
 import { MODELS_CATALOG, BOT_TYPES } from "../AI";
 
@@ -205,6 +206,9 @@ export default class HeuristicsTab extends Component {
   }
 
   getModelWeights(modelId) {
+    if (modelId === BOT_TYPES.HERO) {
+      return heroWeightsData.argon4_anchor || heroWeightsData.params || heroWeightsData.weights;
+    }
     if (modelId === BOT_TYPES.APPEX) {
       return appexWeightsData.argon4_anchor;
     }

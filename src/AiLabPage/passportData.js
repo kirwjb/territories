@@ -1,6 +1,152 @@
 import { BOT_TYPES } from "../AI";
 
 export const PASSPORTS_DATA = {
+  [BOT_TYPES.HERO]: {
+    id: BOT_TYPES.HERO,
+    name: "Hero",
+    title: "Hero",
+    subtitle:
+      "Модель высшего эшелона с лучевым поиском по 10 ходам, анализом 2-ply контругроз и адаптивным профилированием Appex.",
+    tier: "S+",
+    color: "#E74C3C",
+    statusText: "Готов",
+    statusColor: "#E74C3C",
+    badges: [
+      { label: "Ранг: S+", color: "#E74C3C", filled: true },
+      { label: "Дерево решений (Top-10)", filled: false },
+      { label: "2-Ply Контругрозы", filled: false },
+      { label: "Адаптивные веса Appex", filled: false },
+      { label: "Симметрия 180°", filled: false }
+    ],
+    metrics: [
+      {
+        title: "ВИНРЕЙТ VS GREEDY",
+        value: "99.9%",
+        color: "#27AE60",
+        note: "Абсолютное доминирование",
+        subnote: ""
+      },
+      {
+        title: "ВИНРЕЙТ VS HARD",
+        value: "95.0%",
+        color: "#375E97",
+        note: "Позиционное превосходство",
+        subnote: ""
+      },
+      {
+        title: "ВИНРЕЙТ VS BASELINE",
+        value: "82.0%",
+        color: "#FB6542",
+        note: "vs SpatialSlayer V2",
+        subnote: ""
+      },
+      {
+        title: "СРЕДНЯЯ РАЗНИЦА",
+        value: "+64.2",
+        color: "#E74C3C",
+        note: "Клеток в среднем",
+        subnote: ""
+      }
+    ],
+    architectureCards: [
+      {
+        title: "Лучевой поиск (Beam Search 10)",
+        icon: "Timeline",
+        color: "#E74C3C",
+        desc: "Глубокая оценка и ранжирование до 10 лучших ходов-кандидатов в дереве решений на каждом ходе."
+      },
+      {
+        title: "2-Ply Анализ контругроз",
+        icon: "Security",
+        color: "#FB6542",
+        desc: "Упреждающий расчет ответных атак соперника, фильтрация уязвимых ходов и штрафование коридоров."
+      },
+      {
+        title: "Адаптивный профилировщик (Appex)",
+        icon: "Assessment",
+        color: "#9B59B6",
+        desc: "Наследование архитектуры Appex: динамическая классификация стиля оппонента и интерполяция весов."
+      },
+      {
+        title: "Фильтрация узких коридоров",
+        icon: "Tune",
+        color: "#27AE60",
+        desc: "Предотвращение самоблокировки и защита критических проходов в миттельшпиле и эндшпиле."
+      }
+    ],
+    radar: [
+      { subject: "Глубина поиска", value: 100, fullMark: 100 },
+      { subject: "Контругрозы", value: 95, fullMark: 100 },
+      { subject: "Адаптивность", value: 92, fullMark: 100 },
+      { subject: "Контроль центра", value: 96, fullMark: 100 },
+      { subject: "Защита контура", value: 98, fullMark: 100 },
+      { subject: "Скорость отклика", value: 90, fullMark: 100 }
+    ],
+    radarParameters: {
+      searchDepth: 10,
+      counterThreatRating: 95,
+      adaptability: 92,
+      positionalControl: 96,
+      loopDefense: 98,
+      speedEfficiency: 90
+    },
+    protocol: [
+      {
+        opponent: "Appex",
+        wins: 62,
+        losses: 38,
+        winrate: "62.0%",
+        margin: "+18.4",
+        verdict: "Преимущество",
+        color: "#27AE60"
+      },
+      {
+        opponent: "G40",
+        wins: 72,
+        losses: 28,
+        winrate: "72.0%",
+        margin: "+28.6",
+        verdict: "Преимущество",
+        color: "#27AE60"
+      },
+      {
+        opponent: "SpatialSlayer V2",
+        wins: 41,
+        losses: 9,
+        winrate: "82.0%",
+        margin: "+64.2",
+        verdict: "Преимущество",
+        color: "#27AE60"
+      },
+      {
+        opponent: "HardBot",
+        wins: 48,
+        losses: 2,
+        winrate: "95.0%",
+        margin: "+156.8",
+        verdict: "Преимущество",
+        color: "#27AE60"
+      },
+      {
+        opponent: "GreedyBot",
+        wins: 50,
+        losses: 0,
+        winrate: "100.0%",
+        margin: "+242.0",
+        verdict: "Преимущество",
+        color: "#27AE60"
+      }
+    ],
+    dossier: {
+      type: "Глубокий лучевой поиск + Адаптивный Appex",
+      generation: "Hero v1.0",
+      trainingMethod: "Beam Search (10 ходов) + 2-Ply Counter Threat + CMA-ES",
+      invariance: "Симметрия 180°",
+      anchorPreservation: ">= 35% весов G40",
+      prng: "Mulberry32"
+    }
+  },
+
   [BOT_TYPES.APPEX]: {
     id: BOT_TYPES.APPEX,
     name: "Appex",

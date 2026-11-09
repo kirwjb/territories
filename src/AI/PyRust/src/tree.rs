@@ -3,7 +3,7 @@
 //! Provides:
 //! - Data structures: `DecisionTree`, `TreeNode`, `MoveCandidate`, `SearchPhase`, `MoveBreakdown`, `TwoPlyThreat`.
 //! - 1-ply candidate evaluation with 9-component breakdown and narrow chokepoint distance penalty.
-//! - Candidate beam pruning limiting 2-ply counter-attack threat search to Top-4 or Top-5 candidates (user time budget).
+//! - Candidate beam pruning limiting 2-ply counter-attack threat search to Top-K (up to 10) candidates (user time budget).
 //! - Graphviz DOT (`to_dot`) and structured JSON (`to_json`) export functions.
 //! - Robust syntax validation for DOT and JSON schemas.
 
@@ -471,7 +471,7 @@ pub fn evaluate_candidate_breakdown(
 
 impl DecisionTree {
     /// Constructs a decision search tree evaluating 1-ply candidates and probing 2-ply counter-threats
-    /// for Top-K candidates (budgeted at Top-4 or Top-5 for maximum throughput).
+    /// for Top-K candidates (budgeted up to Top-10 for maximum throughput).
     pub fn build(
         board: &Board,
         player: Player,
@@ -541,8 +541,8 @@ impl DecisionTree {
         // Stable sort descending by score
         scored_cands.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
 
-        // Beam pruning: restrict 2-ply counter-attack threat to Top-K (4 or 5)
-        let beam_size = top_k.clamp(4, 5).min(scored_cands.len());
+        // Beam pruning: restrict 2-ply counter-attack threat to Top-K (up to 10)
+        let beam_size = top_k.clamp(1, 10).min(scored_cands.len());
         let pruned_count = scored_cands.len().saturating_sub(beam_size);
 
         // Check contact condition for 2-ply evaluation
@@ -910,6 +910,38 @@ mod tests {
 
         // At least one candidate must be selected
         assert!(tree.evaluated_candidates.iter().any(|c| c.selected));
+    }
+
+    #[test]
+    fn test_decision_tree_construction_and_pruning_top_10() {
+        let b = make_test_board();
+        let weights = HeuristicWeights::default();
+        let matrix = generate_default_v2_matrix();
+
+        let tree = DecisionTree::build(&b, Player::Player2, 3, 4, &weights, &matrix, 10);
+
+        assert_eq!(tree.turn, 12);
+        assert_eq!(tree.player, 2);
+        assert_eq!(tree.dice, [3, 4]);
+        assert!(tree.total_legal_candidates >= 10);
+        assert_eq!(tree.evaluated_candidates.len(), 10);
+        assert_eq!(tree.pruned_count + tree.evaluated_candidates.len(), tree.total_legal_candidates);
+
+        // Check ranking 1..=10
+        for (i, c) in tree.evaluated_candidates.iter().enumerate() {
+            assert_eq!(c.rank, i + 1);
+        }
+
+        // Validate DOT export
+        let dot = tree.to_dot();
+        let dot_res = DecisionTree::validate_dot_syntax(&dot);
+        assert!(dot_res.is_ok(), "DOT syntax invalid for top 10: {:?}", dot_res.err());
+        assert!(dot.contains("c10 [label=\"Rank #10"));
+
+        // Validate JSON export
+        let json = tree.to_json();
+        let parsed: DecisionTree = serde_json::from_str(&json).expect("Failed to deserialize 10-candidate tree");
+        assert_eq!(parsed.evaluated_candidates.len(), 10);
     }
 
     #[test]

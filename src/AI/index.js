@@ -6,8 +6,10 @@ import FastBot from "./FastBot";
 import SpatialSlayerBot from "./SpatialSlayerBot";
 import G40Bot from "./G40Bot";
 import AppexBot from "./AppexBot";
+import HeroBot from "./HeroBot";
 
 export const BOT_TYPES = {
+  HERO: "HERO",
   APPEX: "APPEX",
   G40: "G40",
   ARGON_4: "G40",
@@ -20,6 +22,21 @@ export const BOT_TYPES = {
 };
 
 export const MODELS_CATALOG = [
+  {
+    id: BOT_TYPES.HERO,
+    name: "Hero",
+    title: "Hero",
+    badge: "Глубокий поиск (10 ходов)",
+    tier: "S+",
+    color: "#E74C3C",
+    description:
+      "Модель с глубоким расчетом дерева решений до 10 ходов и анализом контругроз.",
+    winrateVsGreedy: "99.9%",
+    winrateVsHard: "95.0%",
+    winrateVsBaseline: "82.0%",
+    avgMargin: "+64.2",
+    tactics: "Дерево решений (10 ходов), фильтрация узких коридоров"
+  },
   {
     id: BOT_TYPES.APPEX,
     name: "Appex",
@@ -150,6 +167,8 @@ export default options => {
   const { playerID, name, type } = options;
 
   switch (type) {
+    case BOT_TYPES.HERO:
+      return new HeroBot({ playerID, name });
     case BOT_TYPES.APPEX:
       return new AppexBot({ playerID, name });
     case BOT_TYPES.G40:

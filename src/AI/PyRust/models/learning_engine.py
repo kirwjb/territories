@@ -104,6 +104,76 @@ def clamp_param_value(name: str, value: float) -> float:
     return max(low, min(high, float(value)))
 
 
+def generate_hero_counter_weights(hero_anchor: Dict[str, float]) -> List[Dict[str, float]]:
+    """Derives 4 calibrated counter-weight vectors from Hero's anchor, respecting clamping corridors.
+
+    Cluster 0: Anti-Rush (counters FlankExpress, CrossFlankRaider, PerimeterLurker)
+               Prioritizes border sealing (BOTTLENECK, FRONTIER) and capture denial.
+    Cluster 1: Anti-Wall/Loop (counters WallBuilder, CenterChoker, LoopHunter)
+               Prioritizes loop interruption (DENY_CAPTURE, CAPTURE, OPP_CHOKE).
+    Cluster 2: Anti-Turtle/Greedy (counters CompactTurtle, GreedyMaxArea)
+               Prioritizes expansion and space denial (SAFE_TERRITORY, VORONOI_DELTA).
+    Cluster 3: Anti-Brawler (counters AggressiveChaser, ChaoticHopper)
+               Prioritizes resilience and containment (COMPACTNESS, OPP_CHOKE, SAFE_TERRITORY).
+    """
+    def c(key: str, val: float) -> float:
+        return clamp_param_value(key, val)
+
+    c0 = {
+        "WEIGHT_AREA": 50.0,
+        "WEIGHT_CAPTURE": c("WEIGHT_CAPTURE", hero_anchor.get("WEIGHT_CAPTURE", 75.0)),
+        "WEIGHT_DENY_CAPTURE": c("WEIGHT_DENY_CAPTURE", hero_anchor.get("WEIGHT_DENY_CAPTURE", 118.0) + 5.0),
+        "WEIGHT_VORONOI_DELTA": c("WEIGHT_VORONOI_DELTA", hero_anchor.get("WEIGHT_VORONOI_DELTA", 32.0)),
+        "WEIGHT_SAFE_TERRITORY": c("WEIGHT_SAFE_TERRITORY", hero_anchor.get("WEIGHT_SAFE_TERRITORY", 24.0)),
+        "WEIGHT_COMPACTNESS": c("WEIGHT_COMPACTNESS", hero_anchor.get("WEIGHT_COMPACTNESS", 16.5)),
+        "WEIGHT_SPATIAL_MATRIX": c("WEIGHT_SPATIAL_MATRIX", hero_anchor.get("WEIGHT_SPATIAL_MATRIX", 0.18)),
+        "WEIGHT_FRONTIER": c("WEIGHT_FRONTIER", hero_anchor.get("WEIGHT_FRONTIER", 14.5) + 8.0),
+        "WEIGHT_OPP_CHOKE": c("WEIGHT_OPP_CHOKE", hero_anchor.get("WEIGHT_OPP_CHOKE", 18.0) + 2.0),
+        "WEIGHT_BOTTLENECK": c("WEIGHT_BOTTLENECK", hero_anchor.get("WEIGHT_BOTTLENECK", 13.5) + 7.0),
+    }
+
+    c1 = {
+        "WEIGHT_AREA": 50.0,
+        "WEIGHT_CAPTURE": c("WEIGHT_CAPTURE", hero_anchor.get("WEIGHT_CAPTURE", 75.0) + 10.0),
+        "WEIGHT_DENY_CAPTURE": c("WEIGHT_DENY_CAPTURE", hero_anchor.get("WEIGHT_DENY_CAPTURE", 118.0) + 20.0),
+        "WEIGHT_VORONOI_DELTA": c("WEIGHT_VORONOI_DELTA", hero_anchor.get("WEIGHT_VORONOI_DELTA", 32.0)),
+        "WEIGHT_SAFE_TERRITORY": c("WEIGHT_SAFE_TERRITORY", hero_anchor.get("WEIGHT_SAFE_TERRITORY", 24.0)),
+        "WEIGHT_COMPACTNESS": c("WEIGHT_COMPACTNESS", hero_anchor.get("WEIGHT_COMPACTNESS", 16.5)),
+        "WEIGHT_SPATIAL_MATRIX": c("WEIGHT_SPATIAL_MATRIX", hero_anchor.get("WEIGHT_SPATIAL_MATRIX", 0.18)),
+        "WEIGHT_FRONTIER": c("WEIGHT_FRONTIER", hero_anchor.get("WEIGHT_FRONTIER", 14.5) - 1.5),
+        "WEIGHT_OPP_CHOKE": c("WEIGHT_OPP_CHOKE", hero_anchor.get("WEIGHT_OPP_CHOKE", 18.0) + 3.0),
+        "WEIGHT_BOTTLENECK": c("WEIGHT_BOTTLENECK", hero_anchor.get("WEIGHT_BOTTLENECK", 13.5) + 1.5),
+    }
+
+    c2 = {
+        "WEIGHT_AREA": 50.0,
+        "WEIGHT_CAPTURE": c("WEIGHT_CAPTURE", hero_anchor.get("WEIGHT_CAPTURE", 75.0)),
+        "WEIGHT_DENY_CAPTURE": c("WEIGHT_DENY_CAPTURE", hero_anchor.get("WEIGHT_DENY_CAPTURE", 118.0)),
+        "WEIGHT_VORONOI_DELTA": c("WEIGHT_VORONOI_DELTA", hero_anchor.get("WEIGHT_VORONOI_DELTA", 32.0) + 8.0),
+        "WEIGHT_SAFE_TERRITORY": c("WEIGHT_SAFE_TERRITORY", hero_anchor.get("WEIGHT_SAFE_TERRITORY", 24.0) + 6.0),
+        "WEIGHT_COMPACTNESS": c("WEIGHT_COMPACTNESS", hero_anchor.get("WEIGHT_COMPACTNESS", 16.5) + 1.5),
+        "WEIGHT_SPATIAL_MATRIX": c("WEIGHT_SPATIAL_MATRIX", hero_anchor.get("WEIGHT_SPATIAL_MATRIX", 0.18) + 0.02),
+        "WEIGHT_FRONTIER": c("WEIGHT_FRONTIER", hero_anchor.get("WEIGHT_FRONTIER", 14.5) + 2.0),
+        "WEIGHT_OPP_CHOKE": c("WEIGHT_OPP_CHOKE", hero_anchor.get("WEIGHT_OPP_CHOKE", 18.0) - 2.0),
+        "WEIGHT_BOTTLENECK": c("WEIGHT_BOTTLENECK", hero_anchor.get("WEIGHT_BOTTLENECK", 13.5)),
+    }
+
+    c3 = {
+        "WEIGHT_AREA": 50.0,
+        "WEIGHT_CAPTURE": c("WEIGHT_CAPTURE", hero_anchor.get("WEIGHT_CAPTURE", 75.0) + 2.0),
+        "WEIGHT_DENY_CAPTURE": c("WEIGHT_DENY_CAPTURE", hero_anchor.get("WEIGHT_DENY_CAPTURE", 118.0)),
+        "WEIGHT_VORONOI_DELTA": c("WEIGHT_VORONOI_DELTA", hero_anchor.get("WEIGHT_VORONOI_DELTA", 32.0)),
+        "WEIGHT_SAFE_TERRITORY": c("WEIGHT_SAFE_TERRITORY", hero_anchor.get("WEIGHT_SAFE_TERRITORY", 24.0) + 4.0),
+        "WEIGHT_COMPACTNESS": c("WEIGHT_COMPACTNESS", hero_anchor.get("WEIGHT_COMPACTNESS", 16.5) + 4.5),
+        "WEIGHT_SPATIAL_MATRIX": c("WEIGHT_SPATIAL_MATRIX", hero_anchor.get("WEIGHT_SPATIAL_MATRIX", 0.18) + 0.02),
+        "WEIGHT_FRONTIER": c("WEIGHT_FRONTIER", hero_anchor.get("WEIGHT_FRONTIER", 14.5) - 1.5),
+        "WEIGHT_OPP_CHOKE": c("WEIGHT_OPP_CHOKE", hero_anchor.get("WEIGHT_OPP_CHOKE", 18.0) + 4.0),
+        "WEIGHT_BOTTLENECK": c("WEIGHT_BOTTLENECK", hero_anchor.get("WEIGHT_BOTTLENECK", 13.5) + 2.0),
+    }
+
+    return [c0, c1, c2, c3]
+
+
 def clamp_params_list(params: Sequence[float]) -> List[float]:
     """Clamps a 10-element parameter list to canonical corridors, locking WEIGHT_AREA = 50.0."""
     clamped: List[float] = []
@@ -418,8 +488,35 @@ class Candidate:
         return cls(params=params, matrix=matrix, metadata=data.get("metadata", {}))
 
     def save_to_json(self, path: str) -> None:
-        """Saves candidate weights, spatial matrix, and metadata to JSON via pyrust.save_weights_file."""
-        if hasattr(pyrust, "save_weights_file"):
+        """Saves candidate weights, spatial matrix, and metadata to JSON."""
+        if "hero" in path.lower() or self.metadata.get("model_name") == "Hero":
+            hero_anchor = self.params_dict()
+            payload = {
+                "name": "Hero",
+                "model_name": "Hero",
+                "version": "1.0.0",
+                "architecture": "Hero-Adaptive / Appex Anchor + Wider Decision Tree (Top-10)",
+                "description": "Hero adaptive model with top-10 decision tree evaluation, calibrated spatial priors, and multi-cluster counter profiles.",
+                "search_breadth": 10,
+                "params": hero_anchor,
+                "weights": hero_anchor,
+                "argon4_anchor": hero_anchor,
+                "hero_anchor": hero_anchor,
+                "counter_weights": generate_hero_counter_weights(hero_anchor),
+                "projection_weights": [
+                    [-2.6419, 2.2591, -3.7912, -13.6581, -11.2493, 16.4809, -0.2096],
+                    [4.4524, -3.2022, 4.7247, 1.7072, 7.8826, 7.4465, 0.3584],
+                    [-4.5547, -2.0751, -0.2437, 1.8510, -1.0513, -19.9653, 10.8025],
+                    [2.7443, 3.0183, -0.6897, 10.1000, 4.4181, -3.9621, -25.8262],
+                ],
+                "bias_vector": [5.6783, -7.3144, -5.9623, 2.1000],
+                "matrix": self.matrix,
+                "spatial_matrix": self.matrix,
+                "metadata": self.metadata,
+            }
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(payload, f, indent=2)
+        elif hasattr(pyrust, "save_weights_file"):
             pyrust.save_weights_file(path, self.params, self.matrix, self.metadata)
         else:
             payload = {
@@ -555,6 +652,21 @@ class AnchorValidator:
             + 0.15 * cand_fit_greedy
         )
 
+        full_cand_stats = {
+            "target": cand_target,
+            "greedy": cand_greedy,
+            "hard": cand_hard,
+            "v2": cand_v2,
+            "composite_fitness": cand_composite_fit,
+        }
+        full_champ_stats = {
+            "target": champ_target,
+            "greedy": champ_greedy,
+            "hard": champ_hard,
+            "v2": champ_v2,
+            "composite_fitness": champ_composite_fit,
+        }
+
         # Regression gate checks:
         # A) Must strictly outperform champion on composite fitness
         if cand_composite_fit <= champ_composite_fit:
@@ -562,8 +674,8 @@ class AnchorValidator:
                 passed=False,
                 cand_fitness=cand_composite_fit,
                 champ_fitness=champ_composite_fit,
-                cand_stats=cand_target,
-                champ_stats=champ_target,
+                cand_stats=full_cand_stats,
+                champ_stats=full_champ_stats,
                 reason=f"Failed Anchor Set: Cand fitness ({cand_composite_fit:.2f}) <= Champ ({champ_composite_fit:.2f})",
             )
 
@@ -574,8 +686,8 @@ class AnchorValidator:
                 passed=False,
                 cand_fitness=cand_composite_fit,
                 champ_fitness=champ_composite_fit,
-                cand_stats=cand_target,
-                champ_stats=champ_target,
+                cand_stats=full_cand_stats,
+                champ_stats=full_champ_stats,
                 reason=f"GreedyBot regression: cand {cand_greedy_wr*100:.1f}% < floor {greedy_floor*100:.1f}%",
             )
 
@@ -586,8 +698,8 @@ class AnchorValidator:
                 passed=False,
                 cand_fitness=cand_composite_fit,
                 champ_fitness=champ_composite_fit,
-                cand_stats=cand_target,
-                champ_stats=champ_target,
+                cand_stats=full_cand_stats,
+                champ_stats=full_champ_stats,
                 reason=f"LegacyHardBot regression: cand {cand_hard_wr*100:.1f}% < floor {hard_floor*100:.1f}%",
             )
 
@@ -598,8 +710,8 @@ class AnchorValidator:
                 passed=False,
                 cand_fitness=cand_composite_fit,
                 champ_fitness=champ_composite_fit,
-                cand_stats=cand_target,
-                champ_stats=champ_target,
+                cand_stats=full_cand_stats,
+                champ_stats=full_champ_stats,
                 reason=f"Baseline V2 regression: cand {cand_v2_wr*100:.1f}% < floor {v2_floor*100:.1f}%",
             )
 
@@ -607,20 +719,8 @@ class AnchorValidator:
             passed=True,
             cand_fitness=cand_composite_fit,
             champ_fitness=champ_composite_fit,
-            cand_stats={
-                "target": cand_target,
-                "greedy": cand_greedy,
-                "hard": cand_hard,
-                "v2": cand_v2,
-                "composite_fitness": cand_composite_fit,
-            },
-            champ_stats={
-                "target": champ_target,
-                "greedy": champ_greedy,
-                "hard": champ_hard,
-                "v2": champ_v2,
-                "composite_fitness": champ_composite_fit,
-            },
+            cand_stats=full_cand_stats,
+            champ_stats=full_champ_stats,
             reason="Approved: Strictly exceeded champion on Anchor Set without archetype regression",
         )
 
@@ -736,6 +836,7 @@ class EvolutionaryEngine:
         seed: int = 42,
         num_workers: int = 4,
         max_turns: int = 80,
+        model_name: Optional[str] = None,
     ):
         self.lambda_size = lambda_size
         self.generations = generations
@@ -750,6 +851,13 @@ class EvolutionaryEngine:
         self.seed = seed
         self.num_workers = num_workers
         self.max_turns = max_turns
+
+        if model_name:
+            self.model_name = model_name
+        elif "hero" in self.output_path.lower() or "hero" in self.weights_path.lower():
+            self.model_name = "Hero"
+        else:
+            self.model_name = "SpatialSlayer-V2"
 
         self.rng = random.Random(seed)
         self.validator = AnchorValidator(num_workers=num_workers)
@@ -848,12 +956,72 @@ class EvolutionaryEngine:
 
         return None, None, "No candidate qualified for promotion"
 
+    def _save_hero_format(self, target_path: str, meta_dict: Dict[str, Any]) -> None:
+        """Saves current champion in Hero format, complete with Appex adaptive counter weights."""
+        hero_anchor = self.champion.params_dict()
+        counter_weights = generate_hero_counter_weights(hero_anchor)
+
+        proj_weights = [
+            [-2.6419, 2.2591, -3.7912, -13.6581, -11.2493, 16.4809, -0.2096],
+            [4.4524, -3.2022, 4.7247, 1.7072, 7.8826, 7.4465, 0.3584],
+            [-4.5547, -2.0751, -0.2437, 1.8510, -1.0513, -19.9653, 10.8025],
+            [2.7443, 3.0183, -0.6897, 10.1000, 4.4181, -3.9621, -25.8262],
+        ]
+        bias_vec = [5.6783, -7.3144, -5.9623, 2.1000]
+
+        meta = {
+            "model_name": "Hero",
+            "description": "Hero model with top-10 decision tree and Appex adaptive counter-profiling",
+            "search_breadth": 10,
+            **meta_dict,
+        }
+
+        hero_payload = {
+            "name": "Hero",
+            "model_name": "Hero",
+            "version": "1.0.0",
+            "architecture": "Hero-Adaptive / Appex Anchor + Wider Decision Tree (Top-10)",
+            "description": "Hero adaptive model with top-10 decision tree evaluation, calibrated spatial priors, and multi-cluster counter profiles.",
+            "search_breadth": 10,
+            "params": hero_anchor,
+            "weights": hero_anchor,
+            "argon4_anchor": hero_anchor,
+            "hero_anchor": hero_anchor,
+            "counter_weights": counter_weights,
+            "projection_weights": proj_weights,
+            "bias_vector": bias_vec,
+            "matrix": self.champion.matrix,
+            "spatial_matrix": self.champion.matrix,
+            "metadata": meta,
+        }
+
+        abs_target = os.path.abspath(target_path)
+        os.makedirs(os.path.dirname(abs_target), exist_ok=True)
+        with open(abs_target, "w", encoding="utf-8") as f:
+            json.dump(hero_payload, f, indent=2)
+
+        # Sync to both src/AI/hero_weights.json and src/AI/PyRust/hero_weights.json
+        sync_targets = []
+        if "PyRust" in abs_target:
+            sync_targets.append(os.path.abspath(os.path.join(os.path.dirname(abs_target), "..", "hero_weights.json")))
+        else:
+            sync_targets.append(os.path.abspath(os.path.join(os.path.dirname(abs_target), "PyRust", "hero_weights.json")))
+
+        for sync_path in sync_targets:
+            try:
+                os.makedirs(os.path.dirname(sync_path), exist_ok=True)
+                with open(sync_path, "w", encoding="utf-8") as f:
+                    json.dump(hero_payload, f, indent=2)
+            except Exception as e:
+                print(f"[Warning] Failed syncing to {sync_path}: {e}")
+
     def save_champion(self, path: Optional[str] = None) -> None:
-        """Saves current champion to weights.json conforming 100% to JS browser build."""
+        """Saves current champion to weights.json or hero_weights.json conforming 100% to JS browser build."""
         target_path = path or self.output_path
         self.champion.clamp()
 
         meta_dict = {
+            "model_name": getattr(self, "model_name", "SpatialSlayer-V2"),
             "epoch": self.champion.metadata.get("epoch", 0),
             "winrate_vs_hard": float(self.champion.metadata.get("winrate_vs_hard", 0.0)),
             "winrate_vs_greedy": float(self.champion.metadata.get("winrate_vs_greedy", 0.0)),
@@ -862,12 +1030,26 @@ class EvolutionaryEngine:
             "fitness": float(self.champion.fitness),
         }
 
-        pyrust.save_weights_file(
-            target_path,
-            self.champion.params,
-            self.champion.matrix,
-            meta_dict,
-        )
+        is_hero = ("hero" in target_path.lower()) or (getattr(self, "model_name", "").lower() == "hero")
+        if is_hero:
+            self._save_hero_format(target_path, meta_dict)
+        elif hasattr(pyrust, "save_weights_file"):
+            pyrust.save_weights_file(
+                target_path,
+                self.champion.params,
+                self.champion.matrix,
+                meta_dict,
+            )
+        else:
+            payload = {
+                "architecture": "Argon-4 / Phase-Adaptive + Loop Denial",
+                "version": "2.0.0",
+                "weights": self.champion.params_dict(),
+                "matrix": self.champion.matrix,
+                "metadata": meta_dict,
+            }
+            with open(target_path, "w", encoding="utf-8") as f:
+                json.dump(payload, f, indent=2)
 
     def run(self) -> Tuple[Candidate, List[Dict[str, Any]]]:
         """Executes the full evolutionary training loop."""
@@ -901,6 +1083,13 @@ class EvolutionaryEngine:
         init_val = self.validator.validate(self.champion, self.champion, target_opponent=active_opp)
         self.champion.fitness = init_val.champ_fitness
         self.champion.metadata["epoch"] = 0
+        if isinstance(init_val.champ_stats, dict):
+            if "greedy" in init_val.champ_stats:
+                self.champion.metadata["winrate_vs_greedy"] = float(init_val.champ_stats["greedy"].get("winrate", 0.0))
+            if "hard" in init_val.champ_stats:
+                self.champion.metadata["winrate_vs_hard"] = float(init_val.champ_stats["hard"].get("winrate", 0.0))
+            if "v2" in init_val.champ_stats:
+                self.champion.metadata["winrate_vs_champ"] = float(init_val.champ_stats["v2"].get("winrate", 0.0))
 
         print(f"[Gen 0 Baseline] Opponent: {active_opp} | WinRate: {self.champion.winrate*100:.1f}% | "
               f"AvgMargin: {self.champion.avg_margin:+.1f} | Fitness: {self.champion.fitness:.2f}")
@@ -992,6 +1181,13 @@ class EvolutionaryEngine:
                 self.champion = new_champ_candidate.clone()
                 self.champion.metadata["epoch"] = gen
                 self.champion.metadata["winrate_vs_target"] = self.champion.winrate
+                if isinstance(val_result.cand_stats, dict):
+                    if "greedy" in val_result.cand_stats:
+                        self.champion.metadata["winrate_vs_greedy"] = float(val_result.cand_stats["greedy"].get("winrate", 0.0))
+                    if "hard" in val_result.cand_stats:
+                        self.champion.metadata["winrate_vs_hard"] = float(val_result.cand_stats["hard"].get("winrate", 0.0))
+                    if "v2" in val_result.cand_stats:
+                        self.champion.metadata["winrate_vs_champ"] = float(val_result.cand_stats["v2"].get("winrate", 0.0))
                 self.save_champion()
                 print(
                     f"  >>> [Gen {gen:02d} PROMOTION] Fitness: {old_fit:.2f} -> {self.champion.fitness:.2f} | "
@@ -1021,10 +1217,39 @@ class EvolutionaryEngine:
                     f"Time: {gen_elapsed:4.1f}s | RAM: {rss_mb:.1f}MB"
                 )
 
-        # 7. Post-Training Reporting: Delta Table (Gen 0 vs Final)
+        # 7. Authoritative Anchor Set evaluation of final champion
+        print("\n" + "=" * 80)
+        print("EVALUATING FINAL CHAMPION ON AUTHORITATIVE ANCHOR SET (200 matches)...")
+        final_val = self.validator.validate(self.champion, self.champion, target_opponent=self.opponent)
+        self.champion.fitness = final_val.champ_fitness
+        if isinstance(final_val.champ_stats, dict):
+            if "greedy" in final_val.champ_stats:
+                self.champion.metadata["winrate_vs_greedy"] = float(final_val.champ_stats["greedy"].get("winrate", 0.0))
+            if "hard" in final_val.champ_stats:
+                self.champion.metadata["winrate_vs_hard"] = float(final_val.champ_stats["hard"].get("winrate", 0.0))
+            if "v2" in final_val.champ_stats:
+                self.champion.metadata["winrate_vs_champ"] = float(final_val.champ_stats["v2"].get("winrate", 0.0))
+            if "target" in final_val.champ_stats:
+                self.champion.winrate = float(final_val.champ_stats["target"].get("winrate", 0.0))
+                tm = final_val.champ_stats["target"].get("total_matches", 0)
+                if tm > 0:
+                    self.champion.avg_margin = float(final_val.champ_stats["target"].get("net_margin", 0.0)) / tm
+        self.champion.metadata["epoch"] = self.generations
+        print(f"Final Anchor Fitness: {self.champion.fitness:.2f} | "
+              f"vs Greedy: {self.champion.metadata.get('winrate_vs_greedy', 0)*100:.1f}% | "
+              f"vs Hard: {self.champion.metadata.get('winrate_vs_hard', 0)*100:.1f}% | "
+              f"vs Baseline: {self.champion.metadata.get('winrate_vs_champ', 0)*100:.1f}%")
+
+        # 8. Post-Training Reporting: Delta Table (Gen 0 vs Final)
         if self.gen0_snapshot is not None:
             final_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024.0 * 1024.0)
             extra_metrics = {
+                "Model Name": getattr(self, "model_name", "SpatialSlayer-V2"),
+                "Final Fitness": f"{self.champion.fitness:.2f}",
+                "Win Rate vs GreedyBot": f"{self.champion.metadata.get('winrate_vs_greedy', 0)*100:.1f}%",
+                "Win Rate vs LegacyHardBot": f"{self.champion.metadata.get('winrate_vs_hard', 0)*100:.1f}%",
+                "Win Rate vs Baseline (SpatialSlayer)": f"{self.champion.metadata.get('winrate_vs_champ', 0)*100:.1f}%",
+                "Average Margin": f"{self.champion.avg_margin:+.1f}",
                 "Top-2 Fallback Activations": self.top2_fallback_activations,
                 "Top-2 Candidate Promotions": self.top2_promotions_count,
                 "Memory Usage (RAM RSS)": f"{final_rss:.2f} MB",
@@ -1068,6 +1293,7 @@ def main():
     parser.add_argument("--spatial-prob", type=float, default=0.5, help="Probability of spatial matrix mutation")
     parser.add_argument("--seed", "--seeds-start", dest="seed", type=int, default=42, help="Master PRNG seed for reproducible evolution")
     parser.add_argument("--num-workers", type=int, default=4, help="Parallel worker threads")
+    parser.add_argument("--model-name", type=str, default=None, help="Model name: Hero, SpatialSlayer-V2, etc.")
     parser.add_argument("--pilot", action="store_true", help="Run a fast 5-generation pilot check")
 
     args = parser.parse_args()
@@ -1088,6 +1314,7 @@ def main():
         spatial_mutation_prob=args.spatial_prob,
         seed=args.seed,
         num_workers=args.num_workers,
+        model_name=args.model_name,
     )
 
     engine.run()

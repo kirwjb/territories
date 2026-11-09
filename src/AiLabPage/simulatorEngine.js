@@ -129,7 +129,8 @@ export function simulateSingleMatch({
       board: cloneBoard(board),
       scores: countBoardCells(board),
       enclosedCount: 0,
-      commentary: "Старт матча"
+      commentary: "Старт матча",
+      decisionTree: null
     });
   }
 
@@ -155,6 +156,13 @@ export function simulateSingleMatch({
       rows: board,
       emptyCellsCount: cellCounts.empty
     });
+
+    const rawDecisionTree = currentBot.getDecisionTree
+      ? currentBot.getDecisionTree()
+      : (currentBot.lastDecisionTree || null);
+    const decisionTree = rawDecisionTree
+      ? JSON.parse(JSON.stringify(rawDecisionTree))
+      : null;
 
     let moveValid = false;
     let actualMove = null;
@@ -214,7 +222,8 @@ export function simulateSingleMatch({
           board: cloneBoard(board),
           scores,
           enclosedCount,
-          commentary: `${playerName}: прямоугольник ${actualMove.rectangleHeight}x${actualMove.rectangleWidth} в (${actualMove.rowIndex}, ${actualMove.columnIndex}).${captureInfo}`
+          commentary: `${playerName}: прямоугольник ${actualMove.rectangleHeight}x${actualMove.rectangleWidth} в (${actualMove.rowIndex}, ${actualMove.columnIndex}).${captureInfo}`,
+          decisionTree
         });
       }
     } else {
@@ -231,7 +240,8 @@ export function simulateSingleMatch({
           board: cloneBoard(board),
           scores,
           enclosedCount: 0,
-          commentary: `${playerName}: пропуск хода (нет доступных ходов для ${d1}x${d2}).`
+          commentary: `${playerName}: пропуск хода (нет доступных ходов для ${d1}x${d2}).`,
+          decisionTree
         });
       }
 
