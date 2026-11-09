@@ -12,6 +12,13 @@ import IconWarning from "@material-ui/icons/Warning";
 import IconExpandMore from "@material-ui/icons/ExpandMore";
 import IconExpandLess from "@material-ui/icons/ExpandLess";
 import IconTimeline from "@material-ui/icons/Timeline";
+import IconMemory from "@material-ui/icons/Memory";
+import IconShowChart from "@material-ui/icons/ShowChart";
+import IconStorage from "@material-ui/icons/Storage";
+import IconSearch from "@material-ui/icons/Search";
+import IconFlashOn from "@material-ui/icons/FlashOn";
+import IconTrendingUp from "@material-ui/icons/TrendingUp";
+import IconLayers from "@material-ui/icons/Layers";
 
 import { PLAYER_1 } from "territories-core";
 
@@ -254,6 +261,278 @@ const FallbackCard = styled(Paper)`
   align-items: center;
   gap: 14px;
 `;
+
+// --- Stockfish Engine HUD Styled Components ---
+
+const StockfishHudCard = styled.div`
+  background: linear-gradient(135deg, #090e1a 0%, #0f172a 55%, #1e293b 100%);
+  border: 1px solid #1e3a8a;
+  border-left: 5px solid #06b6d4;
+  border-radius: 8px;
+  padding: 18px 20px;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 6px 20px rgba(2, 6, 23, 0.4);
+  position: relative;
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: -60px;
+    right: -60px;
+    width: 140px;
+    height: 140px;
+    background: radial-gradient(circle, rgba(6, 182, 212, 0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+`;
+
+const StockfishHudHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 12px;
+`;
+
+const HudTitleGroup = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+`;
+
+const HudDepthBadge = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: 20px;
+  box-shadow: 0 0 12px rgba(14, 165, 233, 0.4);
+  letter-spacing: 0.3px;
+`;
+
+const HudMetricsGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+`;
+
+const HudMetricBox = styled.div`
+  background-color: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    border-color: rgba(56, 189, 248, 0.4);
+    background-color: rgba(15, 23, 42, 0.85);
+  }
+`;
+
+const HudMetricLabel = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+`;
+
+const HudMetricValue = styled.div`
+  font-size: 15px;
+  font-weight: 800;
+  color: #f1f5f9;
+  font-family: monospace;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+`;
+
+const HudMetricSub = styled.div`
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+`;
+
+const PvRibbonWrapper = styled.div`
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 6px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+`;
+
+const PvStepsRow = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
+const PvPill = styled.div`
+  display: flex;
+  align-items: center;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: #38bdf8;
+  }
+`;
+
+const PvPlyBadge = styled.span`
+  background-color: #0284c7;
+  color: #ffffff;
+  font-weight: 800;
+  padding: 3px 8px;
+  font-size: 11px;
+  letter-spacing: 0.3px;
+`;
+
+const PvMoveText = styled.span`
+  padding: 3px 10px;
+  font-family: monospace;
+  color: #e2e8f0;
+  font-weight: 600;
+`;
+
+const PvArrow = styled.span`
+  color: #38bdf8;
+  font-weight: 900;
+  font-size: 14px;
+`;
+
+// --- Utility Functions for Stockfish Telemetry ---
+
+export function formatNumber(val) {
+  if (val === null || val === undefined) return "0";
+  if (typeof val === "string") {
+    if (val.includes(",") || isNaN(Number(val))) return val;
+  }
+  const num = Number(val);
+  if (isNaN(num)) return "0";
+  return num.toLocaleString("en-US");
+}
+
+export function formatNps(val) {
+  if (val === null || val === undefined) return "0";
+  if (typeof val === "string") return val;
+  const num = Number(val);
+  if (isNaN(num)) return "0";
+  if (num >= 1000000) {
+    return `${(num / 1000000).toFixed(1)}M`;
+  }
+  if (num >= 1000) {
+    return `${Math.round(num / 1000)}k`;
+  }
+  return String(num);
+}
+
+export function formatTtHitRate(rate, hits, probes) {
+  if (rate !== undefined && rate !== null) {
+    if (typeof rate === "string") {
+      return rate.includes("%") ? rate : `${rate}%`;
+    }
+    const num = Number(rate);
+    if (!isNaN(num)) {
+      if (num <= 1.0 && num > 0) {
+        return `${(num * 100).toFixed(1)}%`;
+      }
+      return `${num.toFixed(1)}%`;
+    }
+  }
+  if (hits !== undefined && probes && Number(probes) > 0) {
+    return `${((Number(hits) / Number(probes)) * 100).toFixed(1)}%`;
+  }
+  return "0.0%";
+}
+
+export function formatDepth(rawDepth) {
+  if (!rawDepth) return "6 plies";
+  if (typeof rawDepth === "string") {
+    return rawDepth.toLowerCase().includes("pl") ? rawDepth : `${rawDepth} plies`;
+  }
+  return `${rawDepth} plies`;
+}
+
+export function formatPvSequence(pv, bestCandidate) {
+  let list = [];
+  if (Array.isArray(pv)) {
+    list = pv;
+  } else if (pv && Array.isArray(pv.line)) {
+    list = pv.line;
+  } else if (typeof pv === "string" && pv.trim().length > 0) {
+    const parts = pv.split(/->|→/).map(s => s.trim()).filter(Boolean);
+    return parts.map((part, idx) => ({
+      ply: idx + 1,
+      text: part
+    }));
+  }
+
+  if (list.length > 0) {
+    return list.map((item, idx) => {
+      if (typeof item === "string") {
+        return { ply: idx + 1, text: item };
+      }
+      const rect = item.rect || item.move || item;
+      const r = rect.rowIndex !== undefined ? rect.rowIndex : "?";
+      const c = rect.columnIndex !== undefined ? rect.columnIndex : "?";
+      const h = rect.rectangleHeight !== undefined ? rect.rectangleHeight : "?";
+      const w = rect.rectangleWidth !== undefined ? rect.rectangleWidth : "?";
+      const score = item.score !== undefined ? item.score : (item.finalScore !== undefined ? item.finalScore : null);
+      const scoreStr = score !== null ? ` (S: ${Number(score).toFixed(1)})` : "";
+      return {
+        ply: idx + 1,
+        text: `[${r}, ${c}] ${h}×${w}${scoreStr}`,
+        rect
+      };
+    });
+  }
+
+  if (bestCandidate && (bestCandidate.rect || bestCandidate.move)) {
+    const rect = bestCandidate.rect || bestCandidate.move;
+    const r = rect.rowIndex !== undefined ? rect.rowIndex : "?";
+    const c = rect.columnIndex !== undefined ? rect.columnIndex : "?";
+    const h = rect.rectangleHeight !== undefined ? rect.rectangleHeight : "?";
+    const w = rect.rectangleWidth !== undefined ? rect.rectangleWidth : "?";
+    const score =
+      bestCandidate.finalScore !== undefined
+        ? bestCandidate.finalScore
+        : bestCandidate.score;
+    const scoreStr = score !== undefined ? ` (S: ${Number(score).toFixed(1)})` : "";
+    return [
+      {
+        ply: 1,
+        text: `[${r}, ${c}] ${h}×${w}${scoreStr}`,
+        rect
+      }
+    ];
+  }
+
+  return [];
+}
 
 // --- Heuristic definitions for the 9 components ---
 const HEURISTIC_DEFS = [
@@ -549,16 +828,219 @@ export default class DecisionTreeViewer extends Component {
     );
   }
 
-  render() {
-    const { decisionTree, currentStep, turn: propTurn, player: propPlayer, dices: propDices } = this.props;
+  renderStockfishHud(stats, bestCandidate) {
+    const pvSteps = formatPvSequence(stats.pv, bestCandidate);
 
-    // If decisionTree is missing or has no candidates, display friendly fallback
-    if (
-      !decisionTree ||
-      !decisionTree.candidates ||
-      !Array.isArray(decisionTree.candidates) ||
-      decisionTree.candidates.length === 0
-    ) {
+    return (
+      <StockfishHudCard data-testid="stockfish-hud">
+        <StockfishHudHeader>
+          <HudTitleGroup>
+            <IconMemory style={{ color: "#38bdf8", fontSize: 28 }} />
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Typography
+                  variant="subtitle1"
+                  style={{ fontWeight: 800, color: "#f8fafc", letterSpacing: 0.3 }}
+                >
+                  Stockfish Engine Analysis
+                </Typography>
+                <Chip
+                  label="WHALE TELEMETRY"
+                  size="small"
+                  style={{
+                    backgroundColor: "rgba(6, 182, 212, 0.2)",
+                    color: "#38bdf8",
+                    border: "1px solid #0891b2",
+                    fontWeight: 800,
+                    fontSize: 10,
+                    height: 20
+                  }}
+                />
+              </div>
+              <Typography variant="caption" style={{ color: "#94a3b8" }}>
+                Alpha-Beta PVS • Transposition Table • Quiescence Search • Killer Heuristic
+              </Typography>
+            </div>
+          </HudTitleGroup>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {stats.timeMs !== undefined && stats.timeMs !== null && (
+              <Chip
+                label={`${stats.timeMs} ms`}
+                size="small"
+                style={{
+                  backgroundColor: "rgba(255, 255, 255, 0.08)",
+                  color: "#cbd5e1",
+                  fontWeight: 700
+                }}
+              />
+            )}
+            <HudDepthBadge>
+              <IconLayers style={{ fontSize: 16 }} />
+              Depth: {stats.depth}
+            </HudDepthBadge>
+          </div>
+        </StockfishHudHeader>
+
+        {/* Engine Metrics HUD Grid */}
+        <HudMetricsGrid>
+          {/* 1. Search Depth */}
+          <HudMetricBox>
+            <HudMetricLabel>
+              <IconLayers style={{ fontSize: 15, color: "#38bdf8" }} />
+              Search Depth
+            </HudMetricLabel>
+            <HudMetricValue style={{ color: "#38bdf8" }}>
+              Depth: {stats.depth}
+            </HudMetricValue>
+            <HudMetricSub>Глубина расчета (plies)</HudMetricSub>
+          </HudMetricBox>
+
+          {/* 2. Nodes Evaluated & NPS */}
+          <HudMetricBox>
+            <HudMetricLabel>
+              <IconShowChart style={{ fontSize: 15, color: "#34d399" }} />
+              Nodes Evaluated & NPS
+            </HudMetricLabel>
+            <HudMetricValue style={{ color: "#34d399" }}>
+              {formatNumber(stats.nodes)} ({formatNps(stats.nps)} NPS)
+            </HudMetricValue>
+            <HudMetricSub>
+              Nodes Evaluated: {formatNumber(stats.nodes)} • {formatNps(stats.nps)} NPS
+            </HudMetricSub>
+          </HudMetricBox>
+
+          {/* 3. Transposition Table Hit Rate */}
+          <HudMetricBox>
+            <HudMetricLabel>
+              <IconStorage style={{ fontSize: 15, color: "#c084fc" }} />
+              Transposition Table
+            </HudMetricLabel>
+            <HudMetricValue style={{ color: "#c084fc" }}>
+              TT Hits: {stats.ttHitRateStr}
+            </HudMetricValue>
+            <HudMetricSub>
+              {stats.ttHits !== undefined && stats.ttProbes
+                ? `${formatNumber(stats.ttHits)} / ${formatNumber(stats.ttProbes)} probes`
+                : `TT Hit Rate: ${stats.ttHitRateStr}`}
+            </HudMetricSub>
+          </HudMetricBox>
+
+          {/* 4. Quiescence Search Nodes */}
+          <HudMetricBox>
+            <HudMetricLabel>
+              <IconSearch style={{ fontSize: 15, color: "#fbbf24" }} />
+              Quiescence Search
+            </HudMetricLabel>
+            <HudMetricValue style={{ color: "#fbbf24" }}>
+              QS Nodes: {formatNumber(stats.qsNodes)}
+            </HudMetricValue>
+            <HudMetricSub>Quiescence Search Nodes count</HudMetricSub>
+          </HudMetricBox>
+
+          {/* 5. Killer Move Hits */}
+          <HudMetricBox>
+            <HudMetricLabel>
+              <IconFlashOn style={{ fontSize: 15, color: "#f87171" }} />
+              Killer Moves
+            </HudMetricLabel>
+            <HudMetricValue style={{ color: "#f87171" }}>
+              Killer Hits: {formatNumber(stats.killerHits)}
+            </HudMetricValue>
+            <HudMetricSub>Killer Move hits counter</HudMetricSub>
+          </HudMetricBox>
+        </HudMetricsGrid>
+
+        {/* 6. Principal Variation (PV) Ribbon */}
+        <PvRibbonWrapper>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 6
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <IconTrendingUp style={{ color: "#10b981", fontSize: 18 }} />
+              <Typography
+                variant="caption"
+                style={{
+                  fontWeight: 800,
+                  color: "#38bdf8",
+                  textTransform: "uppercase",
+                  letterSpacing: 0.5
+                }}
+              >
+                Principal Variation (PV) Ribbon
+              </Typography>
+            </div>
+            <Typography variant="caption" style={{ color: "#64748b", fontSize: 11 }}>
+              Главная линия перебора (Primary Variation Sequence)
+            </Typography>
+          </div>
+
+          {pvSteps.length > 0 ? (
+            <PvStepsRow>
+              {pvSteps.map((step, idx) => (
+                <React.Fragment key={idx}>
+                  <PvPill>
+                    <PvPlyBadge>Ply {step.ply}</PvPlyBadge>
+                    <PvMoveText>{step.text}</PvMoveText>
+                  </PvPill>
+                  {idx < pvSteps.length - 1 && <PvArrow>→</PvArrow>}
+                </React.Fragment>
+              ))}
+            </PvStepsRow>
+          ) : (
+            <Typography
+              variant="body2"
+              style={{ color: "#94a3b8", fontStyle: "italic", fontSize: 12 }}
+            >
+              PV линия недоступна
+            </Typography>
+          )}
+        </PvRibbonWrapper>
+      </StockfishHudCard>
+    );
+  }
+
+  render() {
+    const {
+      decisionTree,
+      currentStep,
+      turn: propTurn,
+      player: propPlayer,
+      dices: propDices,
+      botType: propBotType,
+      searchStats: propSearchStats,
+      whaleStats: propWhaleStats
+    } = this.props;
+
+    const rawSearchStats =
+      (decisionTree && (decisionTree.searchStats || decisionTree.whaleStats)) ||
+      propSearchStats ||
+      propWhaleStats ||
+      (currentStep && (currentStep.searchStats || currentStep.whaleStats)) ||
+      null;
+
+    const isWhale =
+      (decisionTree && decisionTree.botType === "WHALE") ||
+      propBotType === "WHALE" ||
+      (currentStep && currentStep.botType === "WHALE");
+
+    const hasStockfishStats = Boolean(rawSearchStats || isWhale);
+
+    const hasCandidates = Boolean(
+      decisionTree &&
+      decisionTree.candidates &&
+      Array.isArray(decisionTree.candidates) &&
+      decisionTree.candidates.length > 0
+    );
+
+    // If neither candidates nor Stockfish stats are present, display friendly fallback
+    if (!hasCandidates && !hasStockfishStats) {
       return (
         <FallbackCard>
           <IconCallSplit style={{ fontSize: 44, color: "#94a3b8" }} />
@@ -583,14 +1065,71 @@ export default class DecisionTreeViewer extends Component {
       );
     }
 
-    const {
-      candidates = [],
-      totalCandidates,
-      turn: treeTurn,
-      player: treePlayer,
-      dices: treeDices,
-      phase: treePhase
-    } = decisionTree;
+    let stockfishStats = null;
+    if (hasStockfishStats) {
+      const s = rawSearchStats || {};
+      const nodes =
+        s.nodes !== undefined
+          ? s.nodes
+          : s.nodesEvaluated !== undefined
+          ? s.nodesEvaluated
+          : s.totalNodes !== undefined
+          ? s.totalNodes
+          : 0;
+
+      const nps =
+        s.nps !== undefined
+          ? s.nps
+          : s.nodesPerSecond !== undefined
+          ? s.nodesPerSecond
+          : s.timeMs && s.timeMs > 0 && nodes > 0
+          ? Math.round((nodes / s.timeMs) * 1000)
+          : 0;
+
+      const ttHitRateStr = formatTtHitRate(
+        s.ttHitRate !== undefined ? s.ttHitRate : s.transpositionHitRate,
+        s.ttHits !== undefined ? s.ttHits : s.transpositionHits,
+        s.ttProbes !== undefined ? s.ttProbes : s.transpositionProbes
+      );
+
+      const qsNodes =
+        s.qsNodes !== undefined
+          ? s.qsNodes
+          : s.quiescenceNodes !== undefined
+          ? s.quiescenceNodes
+          : s.qsCount !== undefined
+          ? s.qsCount
+          : 0;
+
+      const killerHits =
+        s.killerHits !== undefined
+          ? s.killerHits
+          : s.killerMoveHits !== undefined
+          ? s.killerMoveHits
+          : s.killerCuts !== undefined
+          ? s.killerCuts
+          : 0;
+
+      stockfishStats = {
+        depth: formatDepth(s.depth || s.searchDepth || s.maxDepth || (isWhale ? 6 : null)),
+        nodes,
+        nps,
+        ttHitRateStr,
+        ttHits: s.ttHits !== undefined ? s.ttHits : s.transpositionHits,
+        ttProbes: s.ttProbes !== undefined ? s.ttProbes : s.transpositionProbes,
+        qsNodes,
+        killerHits,
+        pv: s.pv !== undefined ? s.pv : (s.principalVariation !== undefined ? s.principalVariation : s.pvLine),
+        timeMs: s.timeMs !== undefined ? s.timeMs : (s.durationMs !== undefined ? s.durationMs : s.time)
+      };
+    }
+
+    const candidates = (decisionTree && decisionTree.candidates) || [];
+    const totalCandidates = decisionTree ? decisionTree.totalCandidates : 0;
+    const treeTurn = decisionTree ? decisionTree.turn : undefined;
+    const treePlayer = decisionTree ? decisionTree.player : undefined;
+    const treeDices = decisionTree ? decisionTree.dices : undefined;
+    const treePhase = decisionTree ? decisionTree.phase : undefined;
 
     const turn = treeTurn !== undefined ? treeTurn : (propTurn !== undefined ? propTurn : (currentStep ? currentStep.turn : 0));
     const player = treePlayer !== undefined ? treePlayer : (propPlayer !== undefined ? propPlayer : (currentStep ? currentStep.player : PLAYER_1));
@@ -681,6 +1220,11 @@ export default class DecisionTreeViewer extends Component {
           </ControlsGroup>
         </HeaderRow>
 
+        {/* Stockfish Engine Analysis HUD Banner / Card */}
+        {hasStockfishStats &&
+          stockfishStats &&
+          this.renderStockfishHud(stockfishStats, bestCandidate)}
+
         {/* Root Node Summary */}
         <RootCard>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
@@ -734,7 +1278,7 @@ export default class DecisionTreeViewer extends Component {
         </RootCard>
 
         {/* Tree Graph Visualizer */}
-        {(activeTab === "full" || activeTab === "tree") && (
+        {hasCandidates && (activeTab === "full" || activeTab === "tree") && (
           <TreeGraphContainer>
             <div style={{ width: "100%", display: "flex", justifyContent: "space-between", color: "#94a3b8", fontSize: 12, marginBottom: 8 }}>
               <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -748,7 +1292,7 @@ export default class DecisionTreeViewer extends Component {
         )}
 
         {/* Score Horizon Comparison */}
-        {(activeTab === "full" || activeTab === "cards") && (
+        {hasCandidates && (activeTab === "full" || activeTab === "cards") && (
           <ComparisonContainer>
             <Typography variant="caption" style={{ fontWeight: 700, color: "#475569", textTransform: "uppercase" }}>
               Сравнительный скор кандидатов (1-Ply vs 2-Ply Counter Threat)
@@ -802,7 +1346,7 @@ export default class DecisionTreeViewer extends Component {
         )}
 
         {/* Detailed Candidate Cards Hierarchy */}
-        {(activeTab === "full" || activeTab === "cards") && (
+        {hasCandidates && (activeTab === "full" || activeTab === "cards") && (
           <CandidatesList>
             {sortedCandidates.map((cand, idx) => {
               const rank = cand.rank || idx + 1;
@@ -1037,6 +1581,14 @@ export default class DecisionTreeViewer extends Component {
               );
             })}
           </CandidatesList>
+        )}
+
+        {!hasCandidates && hasStockfishStats && (
+          <div style={{ textAlign: "center", padding: "16px 0", color: "#64748b" }}>
+            <Typography variant="body2" style={{ fontWeight: 600 }}>
+              Кандидаты лучевого поиска не представлены. Полная телеметрия движка Stockfish отображена в HUD выше.
+            </Typography>
+          </div>
         )}
       </Container>
     );

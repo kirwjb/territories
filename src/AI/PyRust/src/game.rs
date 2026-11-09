@@ -887,8 +887,8 @@ pub fn compute_voronoi_influence_v2(
     placing_player: Player,
     matrix: &[f64; TOTAL_CELLS],
 ) -> VoronoiField {
-    let r1 = r0 + h - 1;
-    let c1 = c0 + w - 1;
+    let r1 = r0 + h.saturating_sub(1);
+    let c1 = c0 + w.saturating_sub(1);
 
     let mut dist1 = [9999i16; TOTAL_CELLS];
     let mut dist2 = [9999i16; TOTAL_CELLS];
@@ -905,7 +905,7 @@ pub fn compute_voronoi_influence_v2(
         for c in 0..BOARD_WIDTH {
             let idx = row_offset + c;
             let cell = board.cells[idx];
-            let is_inside_cand = r >= r0 && r <= r1 && c >= c0 && c <= c1;
+            let is_inside_cand = h > 0 && w > 0 && r >= r0 && r <= r1 && c >= c0 && c <= c1;
 
             if is_inside_cand {
                 if placing_player == Player::Player2 {
@@ -1346,6 +1346,7 @@ pub enum BotType {
     LegacyHard,
     SpatialSlayer,
     Hero,
+    Whale,
 }
 
 /// GreedyBot: Area maximizer with deterministic tie-breaking (smallest r, smallest c).
@@ -1800,6 +1801,13 @@ pub fn select_move(
             let w = weights.unwrap_or(&default_weights);
             let m = matrix.unwrap_or(&default_matrix);
             select_move_hero(board, player, d1, d2, w, m)
+        }
+        BotType::Whale => {
+            let default_weights = HeuristicWeights::default();
+            let default_matrix = generate_default_v2_matrix();
+            let w = weights.unwrap_or(&default_weights);
+            let m = matrix.unwrap_or(&default_matrix);
+            crate::whale::select_move_whale(board, player, d1, d2, w, m)
         }
     }
 }

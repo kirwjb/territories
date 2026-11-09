@@ -6,7 +6,6 @@ import Tabs from "@material-ui/core/Tabs";
 import Tab from "@material-ui/core/Tab";
 
 import Button from "../libs/territories-ui/Button";
-import Chip from "../libs/territories-ui/Chip";
 import IconArrowBack from "@material-ui/icons/ArrowBack";
 import IconCompare from "@material-ui/icons/CompareArrows";
 import IconPlay from "@material-ui/icons/PlayArrow";

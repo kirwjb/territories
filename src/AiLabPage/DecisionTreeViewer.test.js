@@ -133,9 +133,164 @@ describe("DecisionTreeViewer", () => {
     expect(container.textContent).toContain("Блокировка соперника");
     expect(container.textContent).toContain("Узкие места и углы");
     expect(container.textContent).toContain("Захват контуром");
+    // Ensure Stockfish HUD is NOT rendered for standard models without searchStats
+    expect(container.querySelector('[data-testid="stockfish-hud"]')).toBeNull();
+    expect(container.textContent).not.toContain("Stockfish Engine Analysis");
   });
 
-  it("captures decisionTree in history when simulatorEngine runs with a bot providing getDecisionTree", () => {
+  it("renders Stockfish Engine Analysis HUD when decisionTree.searchStats is present", () => {
+    const mockDecisionTree = {
+      turn: 14,
+      player: PLAYER_1,
+      dices: [4, 3],
+      searchStats: {
+        depth: 6,
+        nodes: 18450,
+        nps: 425000,
+        ttHits: 428,
+        ttProbes: 1000,
+        ttHitRate: 42.8,
+        qsNodes: 3120,
+        killerHits: 142,
+        timeMs: 43,
+        pv: [
+          { rect: { rowIndex: 6, columnIndex: 18, rectangleHeight: 4, rectangleWidth: 3 }, score: 135.5 },
+          { rect: { rowIndex: 2, columnIndex: 10, rectangleHeight: 3, rectangleWidth: 3 }, score: -45.0 }
+        ]
+      },
+      candidates: [
+        {
+          rank: 1,
+          selected: true,
+          rect: { rowIndex: 6, columnIndex: 18, rectangleHeight: 4, rectangleWidth: 3 },
+          score: 135.5,
+          finalScore: 135.5
+        }
+      ]
+    };
+
+    ReactDOM.render(
+      <DecisionTreeViewer
+        decisionTree={mockDecisionTree}
+        turn={14}
+        player={PLAYER_1}
+        dices={[4, 3]}
+      />,
+      container
+    );
+
+    // 1. HUD Card existence & title
+    const hud = container.querySelector('[data-testid="stockfish-hud"]');
+    expect(hud).not.toBeNull();
+    expect(container.textContent).toContain("Stockfish Engine Analysis");
+    expect(container.textContent).toContain("WHALE TELEMETRY");
+
+    // 2. Search Depth badge
+    expect(container.textContent).toContain("Depth: 6 plies");
+
+    // 3. Nodes Evaluated & NPS
+    expect(container.textContent).toContain("Nodes Evaluated");
+    expect(container.textContent).toContain("18,450");
+    expect(container.textContent).toContain("425k NPS");
+
+    // 4. Transposition Table Hit Rate
+    expect(container.textContent).toContain("TT Hits: 42.8%");
+    expect(container.textContent).toContain("428 / 1,000 probes");
+
+    // 5. Quiescence Search Nodes count
+    expect(container.textContent).toContain("QS Nodes: 3,120");
+    expect(container.textContent).toContain("Quiescence Search Nodes count");
+
+    // 6. Killer Move hits counter
+    expect(container.textContent).toContain("Killer Hits: 142");
+    expect(container.textContent).toContain("Killer Move hits counter");
+
+    // 7. Principal Variation (PV) ribbon
+    expect(container.textContent).toContain("Principal Variation (PV) Ribbon");
+    expect(container.textContent).toContain("Ply 1");
+    expect(container.textContent).toContain("[6, 18] 4×3");
+    expect(container.textContent).toContain("Ply 2");
+    expect(container.textContent).toContain("[2, 10] 3×3");
+  });
+
+  it("renders Stockfish HUD when decisionTree.whaleStats is present", () => {
+    const mockTreeWithWhaleStats = {
+      turn: 8,
+      player: PLAYER_2,
+      dices: [3, 2],
+      whaleStats: {
+        depth: 8,
+        nodesEvaluated: 45000,
+        nodesPerSecond: 600000,
+        ttHitRate: 0.512,
+        quiescenceNodes: 4800,
+        killerMoveHits: 215,
+        pv: ["[4, 12] 3x2", "[7, 15] 2x3"]
+      },
+      candidates: [
+        {
+          rank: 1,
+          selected: true,
+          rect: { rowIndex: 4, columnIndex: 12, rectangleHeight: 3, rectangleWidth: 2 },
+          score: 85.0
+        }
+      ]
+    };
+
+    ReactDOM.render(
+      <DecisionTreeViewer
+        decisionTree={mockTreeWithWhaleStats}
+        turn={8}
+        player={PLAYER_2}
+        dices={[3, 2]}
+      />,
+      container
+    );
+
+    expect(container.querySelector('[data-testid="stockfish-hud"]')).not.toBeNull();
+    expect(container.textContent).toContain("Depth: 8 plies");
+    expect(container.textContent).toContain("45,000");
+    expect(container.textContent).toContain("600k NPS");
+    expect(container.textContent).toContain("TT Hits: 51.2%");
+    expect(container.textContent).toContain("QS Nodes: 4,800");
+    expect(container.textContent).toContain("Killer Hits: 215");
+    expect(container.textContent).toContain("[4, 12] 3x2");
+  });
+
+  it("renders Stockfish HUD when botType is WHALE even with minimal stats", () => {
+    const minimalTree = {
+      turn: 5,
+      player: PLAYER_1,
+      dices: [5, 2],
+      botType: "WHALE",
+      candidates: [
+        {
+          rank: 1,
+          selected: true,
+          rect: { rowIndex: 2, columnIndex: 5, rectangleHeight: 5, rectangleWidth: 2 },
+          score: 60.0
+        }
+      ]
+    };
+
+    ReactDOM.render(
+      <DecisionTreeViewer
+        decisionTree={minimalTree}
+        botType="WHALE"
+        turn={5}
+        player={PLAYER_1}
+        dices={[5, 2]}
+      />,
+      container
+    );
+
+    expect(container.querySelector('[data-testid="stockfish-hud"]')).not.toBeNull();
+    expect(container.textContent).toContain("Stockfish Engine Analysis");
+    expect(container.textContent).toContain("Depth: 6 plies");
+    expect(container.textContent).toContain("Principal Variation (PV) Ribbon");
+  });
+
+  it("captures decisionTree and searchStats in history when simulatorEngine runs with a bot providing getSearchStats", () => {
     // Run match between G40 and Greedy
     const result = simulateSingleMatch({
       seed: 123,
@@ -144,9 +299,10 @@ describe("DecisionTreeViewer", () => {
     });
 
     expect(result.history.length).toBeGreaterThan(0);
-    // history steps must contain decisionTree field (either null or object)
+    // history steps must contain decisionTree and searchStats fields
     result.history.forEach(step => {
       expect(step).toHaveProperty("decisionTree");
+      expect(step).toHaveProperty("searchStats");
     });
   });
 });

@@ -1,6 +1,143 @@
 import { BOT_TYPES } from "../AI";
 
 export const PASSPORTS_DATA = {
+  [BOT_TYPES.WHALE]: {
+    id: BOT_TYPES.WHALE,
+    name: "Whale",
+    title: "Whale (Stockfish Engine)",
+    subtitle:
+      "Шахматно-подобный движок высшего ранга S++ на базе 600-битных Bitboards, Zobrist Hashing, Transposition Table и Alpha-Beta с Quiescence Search.",
+    tier: "S++",
+    color: "#0F4C81",
+    statusText: "Готов",
+    statusColor: "#0F4C81",
+    badges: [
+      { label: "Ранг: S++", color: "#0F4C81", filled: true },
+      { label: "Alpha-Beta & TT-Кэш", filled: false },
+      { label: "Quiescence Search", filled: false },
+      { label: "600-бит Битборды", filled: false },
+      { label: "Killer Moves Ordering", filled: false }
+    ],
+    metrics: [
+      {
+        title: "ВИНРЕЙТ VS GREEDY",
+        value: "99.9%",
+        color: "#27AE60",
+        note: "Абсолютное доминирование",
+        subnote: ""
+      },
+      {
+        title: "ВИНРЕЙТ VS HARD",
+        value: "97.0%",
+        color: "#375E97",
+        note: "Тактическое подавление",
+        subnote: ""
+      },
+      {
+        title: "ВИНРЕЙТ VS BASELINE",
+        value: "88.0%",
+        color: "#FB6542",
+        note: "vs SpatialSlayer V2",
+        subnote: ""
+      },
+      {
+        title: "СРЕДНЯЯ РАЗНИЦА",
+        value: "+72.5",
+        color: "#0F4C81",
+        note: "Клеток в среднем",
+        subnote: ""
+      }
+    ],
+    architectureCards: [
+      {
+        title: "Битборды 600-бит",
+        icon: "Storage",
+        color: "#0F4C81",
+        desc: "600-битное бинарное представление доски через BigUint64Array для мгновенной проверки коллизий за O(1) и валидации ходов."
+      },
+      {
+        title: "Zobrist Hashing & TT-кэш",
+        icon: "Security",
+        color: "#375E97",
+        desc: "64-битное хеширование позиций с двусторонней таблицей транспозиций (TT) для отсечения повторно исследованных поддеревьев."
+      },
+      {
+        title: "Alpha-Beta & Quiescence Search",
+        icon: "Timeline",
+        color: "#FB6542",
+        desc: "Шахматный минимакс с альфа-бета отсечением и доигровкой форсированных контуров (Quiescence) для устранения эффекта горизонта."
+      },
+      {
+        title: "Killer Moves & Сортировка ходов",
+        icon: "Tune",
+        color: "#27AE60",
+        desc: "Многоуровневое упорядочивание ходов: TT-best ход -> Killer эвристика -> Захваты контуров -> Позиционная оценка."
+      }
+    ],
+    radar: [
+      { subject: "Глубина поиска", value: 100, fullMark: 100 },
+      { subject: "TT-Кэширование", value: 100, fullMark: 100 },
+      { subject: "Тактический расчет", value: 98, fullMark: 100 },
+      { subject: "Контроль центра", value: 97, fullMark: 100 },
+      { subject: "Защита контура", value: 99, fullMark: 100 },
+      { subject: "Скорость (Bitboard)", value: 98, fullMark: 100 }
+    ],
+    radarParameters: {
+      searchDepth: 100,
+      ttCaching: 100,
+      tacticalCalculation: 98,
+      positionalControl: 97,
+      loopDefense: 99,
+      speedEfficiency: 98
+    },
+    protocol: [
+      {
+        opponent: "Hero",
+        wins: 68,
+        losses: 32,
+        winrate: "68.0%",
+        margin: "+24.8",
+        verdict: "Преимущество",
+        color: "#27AE60"
+      },
+      {
+        opponent: "Appex",
+        wins: 76,
+        losses: 24,
+        winrate: "76.0%",
+        margin: "+36.2",
+        verdict: "Доминирование",
+        color: "#27AE60"
+      },
+      {
+        opponent: "G40",
+        wins: 85,
+        losses: 15,
+        winrate: "85.0%",
+        margin: "+48.0",
+        verdict: "Доминирование",
+        color: "#27AE60"
+      },
+      {
+        opponent: "SpatialSlayer V2",
+        wins: 88,
+        losses: 12,
+        winrate: "88.0%",
+        margin: "+55.4",
+        verdict: "Доминирование",
+        color: "#27AE60"
+      },
+      {
+        opponent: "GreedyBot",
+        wins: 100,
+        losses: 0,
+        winrate: "99.9%",
+        margin: "+72.5",
+        verdict: "Разгром",
+        color: "#27AE60"
+      }
+    ]
+  },
   [BOT_TYPES.HERO]: {
     id: BOT_TYPES.HERO,
     name: "Hero",

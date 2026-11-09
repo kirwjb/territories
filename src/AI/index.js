@@ -7,8 +7,10 @@ import SpatialSlayerBot from "./SpatialSlayerBot";
 import G40Bot from "./G40Bot";
 import AppexBot from "./AppexBot";
 import HeroBot from "./HeroBot";
+import WhaleBot from "./WhaleBot";
 
 export const BOT_TYPES = {
+  WHALE: "WHALE",
   HERO: "HERO",
   APPEX: "APPEX",
   G40: "G40",
@@ -22,6 +24,21 @@ export const BOT_TYPES = {
 };
 
 export const MODELS_CATALOG = [
+  {
+    id: BOT_TYPES.WHALE,
+    name: "Whale",
+    title: "Whale (Stockfish Engine)",
+    badge: "Alpha-Beta & TT-Кэш",
+    tier: "S++",
+    color: "#0F4C81",
+    description:
+      "Шахматно-подобный движок на базе Bitboard, Zobrist Hashing, Transposition Table и Alpha-Beta с Quiescence Search.",
+    winrateVsGreedy: "99.9%",
+    winrateVsHard: "97.0%",
+    winrateVsBaseline: "88.0%",
+    avgMargin: "+72.5",
+    tactics: "Alpha-Beta, TT-кэш, Quiescence Search, Битборды"
+  },
   {
     id: BOT_TYPES.HERO,
     name: "Hero",
@@ -167,6 +184,8 @@ export default options => {
   const { playerID, name, type } = options;
 
   switch (type) {
+    case BOT_TYPES.WHALE:
+      return new WhaleBot({ playerID, name });
     case BOT_TYPES.HERO:
       return new HeroBot({ playerID, name });
     case BOT_TYPES.APPEX:

@@ -4,6 +4,10 @@ pub mod game;
 pub mod selector;
 pub mod tree;
 pub mod appex;
+pub mod bitboard;
+pub mod zobrist;
+pub mod tt;
+pub mod whale;
 
 pub use game::{
     generate_default_v2_matrix, select_move, select_move_hero, simulate_match, Board, BotType, HeuristicWeights,
@@ -20,6 +24,10 @@ pub use tree::{
     TreeNodeType, TwoPlyThreat,
 };
 pub use appex::*;
+pub use bitboard::{is_placement_empty, rect_mask, rect_neighbor_mask, Bitboard};
+pub use zobrist::{hash_after_capture, hash_after_move, hash_board};
+pub use tt::{TTEntry, TTFlag, TranspositionTable};
+pub use whale::{select_move_whale, WhaleBot, WhaleStats};
 
 use std::fs::File;
 use std::io::{Read, Write};
@@ -39,6 +47,8 @@ fn parse_bot_type(s: &str) -> PyResult<BotType> {
         Ok(BotType::LegacyHard)
     } else if lower.contains("hero") {
         Ok(BotType::Hero)
+    } else if lower.contains("whale") {
+        Ok(BotType::Whale)
     } else if lower.contains("slayer")
         || lower.contains("spatial")
         || lower == "v2"
@@ -393,10 +403,13 @@ pub fn select_move_ffi(
     };
 
     let mut is_hero = false;
+    let mut is_whale = false;
     if let Some(ref bt) = bot_type {
         if let Ok(s) = bt.extract::<String>() {
             let lower = s.to_lowercase();
-            if lower.contains("hero") {
+            if lower.contains("whale") {
+                is_whale = true;
+            } else if lower.contains("hero") {
                 is_hero = true;
             }
         } else if let Ok(k) = bt.extract::<usize>() {
@@ -412,7 +425,10 @@ pub fn select_move_ffi(
     }
 
     let result = py.allow_threads(|| {
-        if is_hero {
+        if is_whale {
+            let mut bot = WhaleBot::new(hw, matrix);
+            bot.select_move_with_score(&board, player, d1, d2)
+        } else if is_hero {
             select_move_hero_with_score(&board, player, d1, d2, &hw, &matrix)
         } else {
             select_move_spatial_slayer_with_score(&board, player, d1, d2, &hw, &matrix)
@@ -817,6 +833,99 @@ pub fn evaluate_counter_population_ffi<'py>(
     )
 }
 
+/// 10. Whale Move Selection FFI.
+/// Evaluates and selects the optimal move using WhaleEngine (Alpha-Beta + QS + TT).
+/// Returns `(r0, c0, h, w, score)`.
+#[pyfunction]
+#[pyo3(signature = (board_cells, d1, d2, weights=None, depth=None))]
+pub fn select_move_whale_ffi(
+    py: Python<'_>,
+    board_cells: Vec<u8>,
+    d1: usize,
+    d2: usize,
+    weights: Option<Vec<f64>>,
+    depth: Option<u8>,
+) -> PyResult<(usize, usize, usize, usize, f64)> {
+    let board = board_from_cells(&board_cells)?;
+    let hw = weights
+        .as_ref()
+        .map(|w| HeuristicWeights::from_slice(w))
+        .unwrap_or_default();
+    let matrix = generate_default_v2_matrix();
+
+    let player = if board.generate_legal_moves(Player::Player2, d1, d2).is_empty()
+        && !board.generate_legal_moves(Player::Player1, d1, d2).is_empty()
+    {
+        Player::Player1
+    } else {
+        Player::Player2
+    };
+
+    let result = py.allow_threads(|| {
+        let mut bot = WhaleBot::new(hw, matrix);
+        if let Some(d) = depth {
+            bot = bot.with_depth(d);
+        }
+        bot.select_move_with_score(&board, player, d1, d2)
+    });
+
+    if let Some((mv, score)) = result {
+        Ok((mv.r, mv.c, mv.h, mv.w, score))
+    } else {
+        Ok((0, 0, 0, 0, 0.0))
+    }
+}
+
+/// 11. Whale Headless Match Simulation FFI.
+/// Releases GIL with `py.allow_threads` during execution.
+/// Returns `(winner_u8, p1_score, p2_score, turns)`.
+#[pyfunction]
+#[pyo3(signature = (whale_player, opp_type, seed, weights=None, max_turns=None, depth=None))]
+pub fn simulate_whale_match_ffi(
+    py: Python<'_>,
+    whale_player: u8,
+    opp_type: &str,
+    seed: u32,
+    weights: Option<Vec<f64>>,
+    max_turns: Option<usize>,
+    depth: Option<u8>,
+) -> PyResult<(Option<u8>, u16, u16, usize)> {
+    let opp_bot = parse_bot_type(opp_type)?;
+    let turns_limit = max_turns.unwrap_or(80);
+    let default_matrix = generate_default_v2_matrix();
+
+    let (p1_bot, p2_bot) = if whale_player == 1 {
+        (BotType::Whale, opp_bot)
+    } else {
+        (opp_bot, BotType::Whale)
+    };
+
+    let hw = weights.as_ref().map(|w| HeuristicWeights::from_slice(w));
+    let (w1, w2) = if whale_player == 1 {
+        (hw.as_ref(), None)
+    } else {
+        (None, hw.as_ref())
+    };
+
+    let _ = depth;
+
+    let res = py.allow_threads(|| {
+        simulate_match(
+            p1_bot,
+            p2_bot,
+            Some(seed),
+            turns_limit,
+            w1,
+            w2,
+            Some(&default_matrix),
+            Some(&default_matrix),
+        )
+    });
+
+    let winner_u8 = res.winner.map(|p| p.cell_value());
+    Ok((winner_u8, res.p1_score, res.p2_score, res.turns))
+}
+
 /// PyRust PyO3 module initialization.
 #[pymodule]
 fn pyrust(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -839,6 +948,21 @@ fn pyrust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(simulate_hero_match_ffi, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_appex_counter_population_ffi, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_counter_population_ffi, m)?)?;
+    m.add_function(wrap_pyfunction!(select_move_whale_ffi, m)?)?;
+    m.add_function(wrap_pyfunction!(simulate_whale_match_ffi, m)?)?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_bot_type_whale() {
+        assert_eq!(parse_bot_type("whale").unwrap(), BotType::Whale);
+        assert_eq!(parse_bot_type("whalebot").unwrap(), BotType::Whale);
+        assert_eq!(parse_bot_type("Whale_Bot").unwrap(), BotType::Whale);
+        assert_eq!(parse_bot_type("WHALE").unwrap(), BotType::Whale);
+    }
 }

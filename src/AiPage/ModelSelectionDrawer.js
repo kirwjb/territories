@@ -31,7 +31,7 @@ const HeaderRow = styled.div`
 `;
 
 const ModelCard = styled.div`
-  border: 2px solid ${props => (props.selected ? "#FB6542" : "#e2e8f0")};
+  border: 2px solid ${props => (props.selected ? (props.modelColor || "#FB6542") : "#e2e8f0")};
   background-color: ${props => (props.selected ? "#fffaf0" : "#ffffff")};
   border-radius: 8px;
   padding: 16px;
@@ -39,10 +39,10 @@ const ModelCard = styled.div`
   cursor: pointer;
   transition: all 0.2s ease-in-out;
   box-shadow: ${props =>
-    props.selected ? "0 4px 12px rgba(251, 101, 66, 0.15)" : "0 1px 3px rgba(0,0,0,0.05)"};
+    props.selected ? "0 4px 12px rgba(15, 76, 129, 0.15)" : "0 1px 3px rgba(0,0,0,0.05)"};
 
   &:hover {
-    border-color: ${props => (props.selected ? "#FB6542" : "#cbd5e1")};
+    border-color: ${props => (props.selected ? (props.modelColor || "#FB6542") : "#cbd5e1")};
     transform: translateY(-1px);
   }
 `;
@@ -121,24 +121,39 @@ export default class ModelSelectionDrawer extends React.Component {
           <div>
             {MODELS_CATALOG.map(model => {
               const isSelected = selectedModel === model.id;
+              const cardColor = model.color || "#FB6542";
               return (
                 <ModelCard
                   key={model.id}
                   selected={isSelected}
+                  modelColor={cardColor}
                   onClick={() => onSelectModel(model.id)}
                 >
                   <CardTop>
                     <ModelTitle>
                       {isSelected && (
-                        <IconCheck style={{ color: "#FB6542", fontSize: 18 }} />
+                        <IconCheck style={{ color: cardColor, fontSize: 18 }} />
                       )}
                       {model.name}
+                      {model.tier === "S++" && (
+                        <Chip
+                          label="Tier S++"
+                          size="small"
+                          style={{
+                            backgroundColor: "#0F4C81",
+                            color: "#ffffff",
+                            fontWeight: 800,
+                            fontSize: 10,
+                            height: 20
+                          }}
+                        />
+                      )}
                     </ModelTitle>
                     <Chip
                       label={model.badge}
                       size="small"
                       style={{
-                        backgroundColor: isSelected ? "#FB6542" : "#f1f5f9",
+                        backgroundColor: isSelected ? cardColor : "#f1f5f9",
                         color: isSelected ? "#ffffff" : "#475569",
                         fontWeight: 600,
                         fontSize: 11

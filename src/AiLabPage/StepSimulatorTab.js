@@ -22,7 +22,7 @@ import {
   BOARD_ROWS,
   BOARD_COLS
 } from "./simulatorEngine";
-import { CELL_TYPE } from "territories-core";
+import { CELL_TYPE, PLAYER_1 } from "territories-core";
 import DecisionTreeViewer from "./DecisionTreeViewer";
 
 const Container = styled.div`
@@ -553,6 +553,17 @@ export default class StepSimulatorTab extends Component {
                   style={{ fontWeight: 600 }}
                 />
               )}
+              {currentStep.searchStats && (
+                <Chip
+                  label={`Stockfish Depth: ${currentStep.searchStats.depth || 6}`}
+                  size="small"
+                  style={{
+                    backgroundColor: "#0284c7",
+                    color: "#ffffff",
+                    fontWeight: 700
+                  }}
+                />
+              )}
               <Typography variant="body2" style={{ fontWeight: 500, color: "#1E293B" }}>
                 {currentStep.commentary}
               </Typography>
@@ -567,6 +578,19 @@ export default class StepSimulatorTab extends Component {
           turn={currentStep ? currentStep.turn : 0}
           player={currentStep ? currentStep.player : null}
           dices={currentStep ? currentStep.dices : [0, 0]}
+          botType={
+            currentStep
+              ? currentStep.player === PLAYER_1
+                ? p1Type
+                : p2Type
+              : null
+          }
+          searchStats={
+            currentStep
+              ? currentStep.searchStats ||
+                (currentStep.decisionTree && currentStep.decisionTree.searchStats)
+              : null
+          }
           onHoverCandidate={cand => this.setState({ hoveredCandidate: cand })}
         />
       </Container>

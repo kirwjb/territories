@@ -86,4 +86,36 @@ describe("simulatorEngine", () => {
     expect(firstP2Turn.decisionTree.candidates.length).toBeLessThanOrEqual(10);
     expect(firstP2Turn.decisionTree.candidates[0].rank).toBe(1);
   });
+
+  it("simulates a match between WhaleBot (P1) and HeroBot (P2) with Stockfish metrics and valid moves", () => {
+    const result = simulateSingleMatch({
+      p1Type: BOT_TYPES.WHALE,
+      p2Type: BOT_TYPES.HERO,
+      seed: 777,
+      maxTurns: 30,
+      recordHistory: true
+    });
+
+    expect(result).toBeDefined();
+    expect(result.p1Score).toBeGreaterThan(0);
+    expect(result.p2Score).toBeGreaterThan(0);
+    expect(result.history.length).toBeGreaterThan(1);
+
+    const whaleTurns = result.history.filter(
+      h => h.turn > 0 && h.player === PLAYER_1 && !h.skipped
+    );
+    expect(whaleTurns.length).toBeGreaterThan(0);
+
+    const firstWhaleTurn = whaleTurns[0];
+    expect(firstWhaleTurn.searchStats).toBeDefined();
+    expect(firstWhaleTurn.searchStats).not.toBeNull();
+    expect(typeof firstWhaleTurn.searchStats.depth).toBe("number");
+    expect(typeof firstWhaleTurn.searchStats.nodes).toBe("number");
+    expect(firstWhaleTurn.decisionTree).toBeDefined();
+
+    const heroTurns = result.history.filter(
+      h => h.turn > 0 && h.player === PLAYER_2 && !h.skipped
+    );
+    expect(heroTurns.length).toBeGreaterThan(0);
+  });
 });
