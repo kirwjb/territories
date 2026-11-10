@@ -19,19 +19,19 @@ describe("WhaleBot Stockfish-like Engine Implementation and Registration", () =>
 
     const whaleMeta = MODELS_CATALOG.find(m => m.id === BOT_TYPES.WHALE);
     expect(whaleMeta).toBeDefined();
-    expect(whaleMeta.name).toBe("Whale 2.0");
-    expect(whaleMeta.title).toBe("Whale 2.0 (Stockfish Grandmaster)");
-    expect(whaleMeta.tier).toBe("S++");
-    expect(whaleMeta.badge).toBe("Aspiration & LMR & PVS");
-    expect(whaleMeta.color).toBe("#0A2540");
+    expect(whaleMeta.name).toBe("Whale 3.0");
+    expect(whaleMeta.title).toBe("Whale 3.0 (Stockfish NNUE)");
+    expect(whaleMeta.tier).toBe("S+++");
+    expect(whaleMeta.badge).toBe("NNUE & PVS & LMR");
+    expect(whaleMeta.color).toBe("#051D40");
     expect(whaleMeta.description).toBe(
-      "Продвинутый движок Stockfish 2.0: Aspiration Windows, PVS, Late Move Reductions, Zobrist TT и Quiescence Search."
+      "Нейросетевой движок Stockfish NNUE: 1200-входной инкрементальный аккумулятор, PVS, LMR, Aspiration Windows и Zobrist TT."
     );
     expect(whaleMeta.winrateVsGreedy).toBe("99.9%");
-    expect(whaleMeta.winrateVsHard).toBe("98.5%");
-    expect(whaleMeta.winrateVsBaseline).toBe("91.0%");
-    expect(whaleMeta.avgMargin).toBe("+84.0");
-    expect(whaleMeta.tactics).toBe("PVS, LMR, Aspiration Windows, TT-кэш, Quiescence Search");
+    expect(whaleMeta.winrateVsHard).toBe("99.0%");
+    expect(whaleMeta.winrateVsBaseline).toBe("94.5%");
+    expect(whaleMeta.avgMargin).toBe("+92.0");
+    expect(whaleMeta.tactics).toBe("NNUE, PVS, LMR, Aspiration Windows, TT-кэш");
 
     // Whale must be at index 0 (top tier) in MODELS_CATALOG
     expect(MODELS_CATALOG[0].id).toBe(BOT_TYPES.WHALE);
@@ -40,16 +40,16 @@ describe("WhaleBot Stockfish-like Engine Implementation and Registration", () =>
   it("should have complete passport data in PASSPORTS_DATA", () => {
     const passport = PASSPORTS_DATA[BOT_TYPES.WHALE];
     expect(passport).toBeDefined();
-    expect(passport.name).toBe("Whale 2.0");
-    expect(passport.tier).toBe("S++");
-    expect(passport.color).toBe("#0A2540");
+    expect(passport.name).toBe("Whale 3.0");
+    expect(passport.tier).toBe("S+++");
+    expect(passport.color).toBe("#051D40");
     expect(passport.architectureCards).toHaveLength(4);
 
     const cardTitles = passport.architectureCards.map(c => c.title);
-    expect(cardTitles).toContain("Aspiration Windows");
-    expect(cardTitles).toContain("PVS (Principal Variation Search)");
+    expect(cardTitles).toContain("Инкрементальный NNUE");
+    expect(cardTitles).toContain("Aspiration Windows & PVS");
     expect(cardTitles).toContain("Late Move Reductions (LMR)");
-    expect(cardTitles).toContain("Битборды 600-бит");
+    expect(cardTitles).toContain("Битборды 600-бит & Zobrist TT");
 
     expect(passport.metrics.length).toBeGreaterThanOrEqual(4);
     expect(passport.radar).toBeDefined();

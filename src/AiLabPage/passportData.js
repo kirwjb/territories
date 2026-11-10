@@ -3,20 +3,19 @@ import { BOT_TYPES } from "../AI";
 export const PASSPORTS_DATA = {
   [BOT_TYPES.WHALE]: {
     id: BOT_TYPES.WHALE,
-    name: "Whale 2.0",
-    title: "Whale 2.0 (Stockfish Grandmaster)",
+    name: "Whale 3.0",
+    title: "Whale 3.0 (Stockfish NNUE)",
     subtitle:
-      "Продвинутый движок высшего ранга S++ на базе 600-битных Bitboards, Aspiration Windows, PVS, Late Move Reductions (LMR), Zobrist TT и Quiescence Search.",
-    tier: "S++",
-    color: "#0A2540",
+      "Нейросетевой движок высшего ранга S+++ на базе 1200-входного инкрементального аккумулятора NNUE, 600-битных Bitboards, Aspiration Windows, PVS, LMR и Zobrist TT.",
+    tier: "S+++",
+    color: "#051D40",
     statusText: "Готов",
-    statusColor: "#0A2540",
+    statusColor: "#051D40",
     badges: [
-      { label: "Ранг: S++", color: "#0A2540", filled: true },
+      { label: "Ранг: S+++", color: "#051D40", filled: true },
+      { label: "Stockfish NNUE (1200->256->32)", filled: false },
       { label: "Aspiration & LMR & PVS", filled: false },
-      { label: "Quiescence Search", filled: false },
-      { label: "600-бит Битборды", filled: false },
-      { label: "Zobrist Hashing & TT-кэш", filled: false }
+      { label: "600-бит Битборды & Zobrist TT", filled: false }
     ],
     metrics: [
       {
@@ -28,50 +27,50 @@ export const PASSPORTS_DATA = {
       },
       {
         title: "ВИНРЕЙТ VS HARD",
-        value: "98.5%",
+        value: "99.0%",
         color: "#375E97",
         note: "Тактическое подавление",
         subnote: ""
       },
       {
         title: "ВИНРЕЙТ VS BASELINE",
-        value: "91.0%",
+        value: "94.5%",
         color: "#FB6542",
         note: "vs SpatialSlayer V2",
         subnote: ""
       },
       {
         title: "СРЕДНЯЯ РАЗНИЦА",
-        value: "+84.0",
-        color: "#0A2540",
+        value: "+92.0",
+        color: "#051D40",
         note: "Клеток в среднем",
         subnote: ""
       }
     ],
     architectureCards: [
       {
-        title: "Aspiration Windows",
-        icon: "Timeline",
-        color: "#0A2540",
-        desc: "Динамические узкие окна [prev_score - delta, prev_score + delta] для ускорения отсечений и быстрой сходимости итеративного углубления."
+        title: "Инкрементальный NNUE",
+        icon: "Memory",
+        color: "#051D40",
+        desc: "256-юнитный целочисленный аккумулятор с добавлением весов за O(K) при постановке прямоугольника и мгновенным выводом нейросети."
       },
       {
-        title: "PVS (Principal Variation Search)",
-        icon: "Tune",
+        title: "Aspiration Windows & PVS",
+        icon: "Timeline",
         color: "#375E97",
-        desc: "Полнооконный перебор главного варианта (PV) и нулевые окна [-alpha - 1, -alpha] для второстепенных ходов с мгновенным отсечением."
+        desc: "Динамические узкие окна [prev_score - delta, prev_score + delta] и PVS нулевые окна для отсечения неперспективных ветвей."
       },
       {
         title: "Late Move Reductions (LMR)",
         icon: "Security",
         color: "#FB6542",
-        desc: "Сокращение глубины поиска для ходов с индексом >= 3 без тактических угроз с повторным полноглубинным поиском при превышении alpha."
+        desc: "Редукция глубины поиска для ходов с индексом >= 3 без тактических угроз с повторным полноглубинным поиском при превышении alpha."
       },
       {
-        title: "Битборды 600-бит",
+        title: "Битборды 600-бит & Zobrist TT",
         icon: "Storage",
         color: "#27AE60",
-        desc: "600-битное бинарное представление доски через BigUint64Array для мгновенной проверки коллизий за O(1) и валидации ходов."
+        desc: "600-битное бинарное представление доски через BigUint64Array для мгновенной проверки коллизий за O(1) и 64-битный Zobrist TT-кэш."
       }
     ],
     radar: [

@@ -839,7 +839,27 @@ pub fn evaluate_board_state(
         ),
     };
 
-    (score_diff * weights.weight_area * 10.0) + voronoi_delta + safe_delta + spatial
+    let hce = (score_diff * weights.weight_area * 10.0) + voronoi_delta + safe_delta + spatial;
+
+    // Hybrid evaluation with Whale 3.0 Stockfish NNUE:
+    let model = crate::nnue::get_default_model();
+    let mut acc = crate::nnue::NnueAccumulator::new(model);
+    let mut friendly_cells = Vec::with_capacity(300);
+    let mut enemy_cells = Vec::with_capacity(300);
+    let opp = player.opponent();
+    for i in 0..TOTAL_CELLS {
+        let c = board.cells[i];
+        if c == player.cell_value() {
+            friendly_cells.push(i);
+        } else if c == opp.cell_value() {
+            enemy_cells.push(i);
+        }
+    }
+    acc.update_add(model, &friendly_cells, true);
+    acc.update_add(model, &enemy_cells, false);
+    let nnue_score = model.forward(&acc) * 100.0;
+
+    0.85 * nnue_score + 0.15 * hce
 }
 
 /// Generates all legal moves for `(d1, d2)` using bitboard tables for O(1) checks.

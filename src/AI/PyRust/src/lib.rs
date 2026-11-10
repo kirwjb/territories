@@ -8,6 +8,9 @@ pub mod bitboard;
 pub mod zobrist;
 pub mod tt;
 pub mod whale;
+pub mod nnue;
+
+pub use nnue::{NnueAccumulator, NnueModel};
 
 pub use game::{
     generate_default_v2_matrix, select_move, select_move_hero, simulate_match, Board, BotType, HeuristicWeights,

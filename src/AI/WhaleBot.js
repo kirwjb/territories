@@ -12,6 +12,94 @@ import whaleData from "./whale_weights.json";
 import heroData from "./hero_weights.json";
 import weightsData from "./weights.json";
 import appexData from "./appex_weights.json";
+import nnueWeightsData from "./whale_3_0_nnue_weights.json";
+
+class NnueEvaluator {
+  constructor(weights) {
+    this.weights = weights;
+    this.accSize = (weights && weights.acc_size) || 256;
+    this.l1Size = (weights && weights.l1_size) || 32;
+    this.l2Size = (weights && weights.l2_size) || 32;
+    this.featureBias = new Int16Array((weights && weights.feature_bias) || this.accSize);
+    this.featureWeights = (weights && weights.feature_weights)
+      ? weights.feature_weights.map(row => new Int16Array(row))
+      : [];
+    this.l1Weights = (weights && weights.l1_weights)
+      ? weights.l1_weights.map(row => new Int8Array(row))
+      : [];
+    this.l1Bias = new Int32Array((weights && weights.l1_bias) || this.l1Size);
+    this.l2Weights = (weights && weights.l2_weights)
+      ? weights.l2_weights.map(row => new Int8Array(row))
+      : [];
+    this.l2Bias = new Int32Array((weights && weights.l2_bias) || this.l2Size);
+    this.outWeights = new Int8Array((weights && weights.out_weights) || this.l2Size);
+    this.outBias = (weights && weights.out_bias) || 0;
+  }
+
+  createAccumulator() {
+    return new Int16Array(this.featureBias);
+  }
+
+  addCells(acc, cells, isFriendly) {
+    const baseFeat = isFriendly ? 0 : 600;
+    for (let c = 0; c < cells.length; c++) {
+      const cellIdx = cells[c];
+      if (cellIdx < 600) {
+        const feat = baseFeat + cellIdx;
+        const w = this.featureWeights[feat];
+        if (w) {
+          for (let i = 0; i < this.accSize; i++) {
+            acc[i] += w[i];
+          }
+        }
+      }
+    }
+  }
+
+  forward(acc) {
+    // Layer 1: ClippedReLU on Accumulator
+    const l1Act = new Int32Array(this.l1Bias);
+    for (let i = 0; i < this.accSize; i++) {
+      let v = acc[i];
+      let crelu = v < 0 ? 0 : (v > 127 ? 127 : v);
+      if (crelu > 0) {
+        const row = this.l1Weights[i];
+        if (row) {
+          for (let j = 0; j < this.l1Size; j++) {
+            l1Act[j] += crelu * row[j];
+          }
+        }
+      }
+    }
+
+    // Layer 2: ClippedReLU on L1 / 64
+    const l2Act = new Int32Array(this.l2Bias);
+    for (let j = 0; j < this.l1Size; j++) {
+      let v = Math.floor(l1Act[j] / 64);
+      let crelu = v < 0 ? 0 : (v > 127 ? 127 : v);
+      if (crelu > 0) {
+        const row = this.l2Weights[j];
+        if (row) {
+          for (let k = 0; k < this.l2Size; k++) {
+            l2Act[k] += crelu * row[k];
+          }
+        }
+      }
+    }
+
+    // Output: ClippedReLU on L2 / 64
+    let out = this.outBias;
+    for (let k = 0; k < this.l2Size; k++) {
+      let v = Math.floor(l2Act[k] / 64);
+      let crelu = v < 0 ? 0 : (v > 127 ? 127 : v);
+      if (crelu > 0) {
+        out += crelu * this.outWeights[k];
+      }
+    }
+
+    return (out / 16.0) * 100.0;
+  }
+}
 
 const BOARD_ROWS = 15;
 const BOARD_COLS = 40;
@@ -314,13 +402,14 @@ export default class WhaleBot extends HeroBot {
 
     super({
       playerID,
-      name: name || "Whale 2.0",
+      name: name || "Whale 3.0",
       weights: whaleWeights,
       matrix: spatialMatrix,
       counterWeights: counterProfileWeights
     });
 
     this.whaleWeights = Object.assign({}, whaleWeights);
+    this.nnueEvaluator = new NnueEvaluator(nnueWeightsData);
 
     const searchConfig = (whaleData && whaleData.search_config) || {};
     this.maxSearchDepth =
@@ -348,7 +437,13 @@ export default class WhaleBot extends HeroBot {
       aspirationRetries: 0,
       pv: [],
       timeMs: 0,
-      nps: 0
+      nps: 0,
+      hasNnueStats: true,
+      nnueScore: 0,
+      hceScore: 0,
+      hybridScore: 0,
+      nnueEvals: 0,
+      accumulatorUpdates: 0
     };
 
     this.lastDecisionTree = null;
@@ -373,7 +468,14 @@ export default class WhaleBot extends HeroBot {
       pv: [...this.stats.pv],
       ttSize: this.tt.size(),
       timeMs: this.stats.timeMs,
-      nps: this.stats.nps
+      nps: this.stats.nps,
+      hasNnueStats: true,
+      nnueScore: this.stats.nnueScore,
+      hceScore: this.stats.hceScore,
+      hybridScore: this.stats.hybridScore,
+      accumulatorUpdates: this.stats.accumulatorUpdates,
+      accumulatorUnits: 256,
+      nnueEvals: this.stats.nnueEvals
     };
   }
 
@@ -746,7 +848,10 @@ export default class WhaleBot extends HeroBot {
     let p1Territory = 0;
     let p2Territory = 0;
     let spatialScore = 0.0;
+    const friendlyCells = [];
+    const enemyCells = [];
 
+    const isP2 = player === PLAYER_2;
     for (let r = 0; r < BOARD_ROWS; r++) {
       for (let c = 0; c < BOARD_COLS; c++) {
         const cell = evalBoard[r][c];
@@ -754,20 +859,38 @@ export default class WhaleBot extends HeroBot {
         if (cell === CELL_TYPE.OCCUPIED_BY_PLAYER_2) {
           p2Territory++;
           spatialScore += this.matrix[idx] || 0;
+          if (isP2) friendlyCells.push(idx); else enemyCells.push(idx);
         } else if (cell === CELL_TYPE.OCCUPIED_BY_PLAYER_1) {
           p1Territory++;
           spatialScore -= this.matrix[idx] || 0;
+          if (!isP2) friendlyCells.push(idx); else enemyCells.push(idx);
         }
       }
     }
 
-    const isP2 = player === PLAYER_2;
     const voronoiDelta =
       (isP2 ? p2Territory - p1Territory : p1Territory - p2Territory) *
       (this.weights.WEIGHT_VORONOI_DELTA || 32.0);
     const spatial =
       (isP2 ? spatialScore : -spatialScore) * (this.weights.WEIGHT_SPATIAL_MATRIX || 0.18);
-    return voronoiDelta + spatial;
+    const hceScore = voronoiDelta + spatial;
+
+    if (this.nnueEvaluator) {
+      const acc = this.nnueEvaluator.createAccumulator();
+      this.nnueEvaluator.addCells(acc, friendlyCells, true);
+      this.nnueEvaluator.addCells(acc, enemyCells, false);
+      const nnueScore = this.nnueEvaluator.forward(acc);
+
+      this.stats.nnueEvals = (this.stats.nnueEvals || 0) + 1;
+      this.stats.accumulatorUpdates = (this.stats.accumulatorUpdates || 0) + friendlyCells.length + enemyCells.length;
+      this.stats.hasNnueStats = true;
+      this.stats.nnueScore = nnueScore;
+      this.stats.hceScore = hceScore;
+      this.stats.hybridScore = 0.85 * nnueScore + 0.15 * hceScore;
+      return this.stats.hybridScore;
+    }
+
+    return hceScore;
   }
 
   /**

@@ -531,6 +531,25 @@ export function formatSingularExtensions(val) {
   return `+${num} (+1 ply)`;
 }
 
+export function formatScoreWithSign(val) {
+  if (val === undefined || val === null) return "+0.0";
+  if (typeof val === "string") {
+    if (val.startsWith("+") || val.startsWith("-")) return val;
+    const num = Number(val);
+    if (!isNaN(num)) {
+      return num >= 0 ? `+${num.toFixed(1)}` : num.toFixed(1);
+    }
+    return val;
+  }
+  const num = Number(val);
+  if (isNaN(num)) return "+0.0";
+  return num >= 0 ? `+${num.toFixed(1)}` : num.toFixed(1);
+}
+
+export function formatNnueScore(val) {
+  return formatScoreWithSign(val);
+}
+
 export function formatPvSequence(pv, bestCandidate) {
   let list = [];
   if (Array.isArray(pv)) {
@@ -936,6 +955,7 @@ export default class DecisionTreeViewer extends Component {
 
   renderStockfishHud(stats, bestCandidate) {
     const pvSteps = formatPvSequence(stats.pv, bestCandidate);
+    const hasNnue = Boolean(stats.hasNnueStats || stats.nnueScore !== undefined);
 
     return (
       <StockfishHudCard data-testid="stockfish-hud">
@@ -983,6 +1003,36 @@ export default class DecisionTreeViewer extends Component {
           </HudTitleGroup>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {/* Whale 3.0 NNUE Evaluation status chip */}
+            {hasNnue && (
+              <Chip
+                data-testid="nnue-chip"
+                label={`NNUE Active: (Score: ${stats.nnueScoreStr}, Hybrid: ${stats.hybridScoreStr})`}
+                size="small"
+                style={{
+                  backgroundColor: "rgba(168, 85, 247, 0.2)",
+                  color: "#c084fc",
+                  border: "1px solid #a855f7",
+                  fontWeight: 700
+                }}
+              />
+            )}
+
+            {/* Whale 3.0 Accumulator chip */}
+            {hasNnue && (
+              <Chip
+                data-testid="accumulator-chip"
+                label={`Accumulator: ${stats.accumulatorUnits || 256} units (${stats.accumulatorUpdates || 0} updates)`}
+                size="small"
+                style={{
+                  backgroundColor: "rgba(6, 182, 212, 0.18)",
+                  color: "#22d3ee",
+                  border: "1px solid rgba(6, 182, 212, 0.4)",
+                  fontWeight: 700
+                }}
+              />
+            )}
+
             {/* Aspiration Window status chip */}
             <Chip
               data-testid="aspiration-chip"
@@ -1139,6 +1189,22 @@ export default class DecisionTreeViewer extends Component {
               Retries: {stats.aspirationRetries} • Dynamic [α, β] Window
             </HudMetricSub>
           </HudMetricBox>
+
+          {/* 8. Whale 3.0 NNUE Neural Evaluation */}
+          {hasNnue && (
+            <HudMetricBox data-testid="nnue-metric-box">
+              <HudMetricLabel>
+                <IconMemory style={{ fontSize: 15, color: "#c084fc" }} />
+                NNUE Neural Evaluation
+              </HudMetricLabel>
+              <HudMetricValue style={{ color: "#c084fc" }}>
+                NNUE Score: {stats.nnueScoreStr} / HCE: {stats.hceScoreStr}
+              </HudMetricValue>
+              <HudMetricSub>
+                Accumulator: {stats.accumulatorUpdates || 0} updates | {stats.nnueEvals || 0} evals
+              </HudMetricSub>
+            </HudMetricBox>
+          )}
         </HudMetricsGrid>
 
         {/* 8. Principal Variation (PV) Ribbon */}
@@ -1224,7 +1290,12 @@ export default class DecisionTreeViewer extends Component {
       propBotType === "WHALE" ||
       (currentStep && currentStep.botType === "WHALE");
 
-    const hasStockfishStats = Boolean(rawSearchStats || isWhale);
+    const hasNnueProp = Boolean(
+      (decisionTree && (decisionTree.hasNnueStats || decisionTree.nnueScore !== undefined)) ||
+      this.props.hasNnueStats
+    );
+
+    const hasStockfishStats = Boolean(rawSearchStats || isWhale || hasNnueProp);
 
     const hasCandidates = Boolean(
       decisionTree &&
@@ -1351,6 +1422,69 @@ export default class DecisionTreeViewer extends Component {
       const hasSingularExtensions =
         Boolean(singularExtensionsRaw) && singularExtensionsRaw !== 0 && singularExtensionsRaw !== "0";
 
+      const hasNnueStats = Boolean(
+        s.hasNnueStats ||
+        s.nnueScore !== undefined ||
+        (decisionTree && (decisionTree.hasNnueStats || decisionTree.nnueScore !== undefined)) ||
+        this.props.hasNnueStats
+      );
+
+      const rawNnueScore =
+        s.nnueScore !== undefined
+          ? s.nnueScore
+          : s.nnue !== undefined
+          ? s.nnue
+          : (decisionTree && (decisionTree.nnueScore !== undefined ? decisionTree.nnueScore : decisionTree.nnue));
+
+      const rawHybridScore =
+        s.hybridScore !== undefined
+          ? s.hybridScore
+          : s.hybrid !== undefined
+          ? s.hybrid
+          : s.hybridEval !== undefined
+          ? s.hybridEval
+          : (decisionTree && (decisionTree.hybridScore !== undefined ? decisionTree.hybridScore : decisionTree.hybrid));
+
+      const rawHceScore =
+        s.hceScore !== undefined
+          ? s.hceScore
+          : s.hce !== undefined
+          ? s.hce
+          : s.classicalScore !== undefined
+          ? s.classicalScore
+          : (decisionTree && (decisionTree.hceScore !== undefined ? decisionTree.hceScore : decisionTree.hce));
+
+      const accumulatorUpdates =
+        s.accumulatorUpdates !== undefined
+          ? s.accumulatorUpdates
+          : s.accumulatorUpdateCount !== undefined
+          ? s.accumulatorUpdateCount
+          : (s.accumulator && s.accumulator.updates !== undefined
+          ? s.accumulator.updates
+          : (decisionTree && decisionTree.accumulatorUpdates !== undefined ? decisionTree.accumulatorUpdates : 0));
+
+      const accumulatorUnits =
+        s.accumulatorUnits !== undefined
+          ? s.accumulatorUnits
+          : (s.accumulator && s.accumulator.units !== undefined
+          ? s.accumulator.units
+          : (decisionTree && decisionTree.accumulatorUnits !== undefined ? decisionTree.accumulatorUnits : 256));
+
+      const nnueEvals =
+        s.nnueEvals !== undefined
+          ? s.nnueEvals
+          : s.nnueEvaluations !== undefined
+          ? s.nnueEvaluations
+          : (s.nnue && s.nnue.evals !== undefined
+          ? s.nnue.evals
+          : (decisionTree && decisionTree.nnueEvals !== undefined ? decisionTree.nnueEvals : 0));
+
+      const nnueScoreStr = formatScoreWithSign(rawNnueScore !== undefined ? rawNnueScore : 0);
+      const hybridScoreStr = formatScoreWithSign(
+        rawHybridScore !== undefined ? rawHybridScore : (rawNnueScore !== undefined ? rawNnueScore : 0)
+      );
+      const hceScoreStr = formatScoreWithSign(rawHceScore !== undefined ? rawHceScore : 0);
+
       stockfishStats = {
         depth: formatDepth(s.depth || s.searchDepth || s.maxDepth || (isWhale ? 6 : null)),
         nodes,
@@ -1367,6 +1501,16 @@ export default class DecisionTreeViewer extends Component {
         singularExtensionsRaw,
         singularExtensionsStr,
         hasSingularExtensions,
+        hasNnueStats,
+        nnueScore: rawNnueScore,
+        hybridScore: rawHybridScore,
+        hceScore: rawHceScore,
+        nnueScoreStr,
+        hybridScoreStr,
+        hceScoreStr,
+        accumulatorUpdates,
+        accumulatorUnits,
+        nnueEvals,
         pvsActive: s.pvsActive !== undefined ? s.pvsActive : true,
         pv: s.pv !== undefined ? s.pv : (s.principalVariation !== undefined ? s.principalVariation : s.pvLine),
         timeMs: s.timeMs !== undefined ? s.timeMs : (s.durationMs !== undefined ? s.durationMs : s.time)

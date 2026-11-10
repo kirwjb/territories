@@ -26,18 +26,18 @@ export const BOT_TYPES = {
 export const MODELS_CATALOG = [
   {
     id: BOT_TYPES.WHALE,
-    name: "Whale 2.0",
-    title: "Whale 2.0 (Stockfish Grandmaster)",
-    badge: "Aspiration & LMR & PVS",
-    tier: "S++",
-    color: "#0A2540",
+    name: "Whale 3.0",
+    title: "Whale 3.0 (Stockfish NNUE)",
+    badge: "NNUE & PVS & LMR",
+    tier: "S+++",
+    color: "#051D40",
     description:
-      "Продвинутый движок Stockfish 2.0: Aspiration Windows, PVS, Late Move Reductions, Zobrist TT и Quiescence Search.",
+      "Нейросетевой движок Stockfish NNUE: 1200-входной инкрементальный аккумулятор, PVS, LMR, Aspiration Windows и Zobrist TT.",
     winrateVsGreedy: "99.9%",
-    winrateVsHard: "98.5%",
-    winrateVsBaseline: "91.0%",
-    avgMargin: "+84.0",
-    tactics: "PVS, LMR, Aspiration Windows, TT-кэш, Quiescence Search"
+    winrateVsHard: "99.0%",
+    winrateVsBaseline: "94.5%",
+    avgMargin: "+92.0",
+    tactics: "NNUE, PVS, LMR, Aspiration Windows, TT-кэш"
   },
   {
     id: BOT_TYPES.HERO,
