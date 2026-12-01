@@ -310,8 +310,20 @@ export default function BoardCanvas({
     draw();
     const ro = new ResizeObserver(draw);
     ro.observe(canvas);
+    let orientationRaf = 0;
+    const onViewportChange = () => {
+      if (orientationRaf) cancelAnimationFrame(orientationRaf);
+      orientationRaf = requestAnimationFrame(draw);
+    };
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('orientationchange', onViewportChange);
+    window.visualViewport?.addEventListener('resize', onViewportChange);
     return () => {
       ro.disconnect();
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('orientationchange', onViewportChange);
+      window.visualViewport?.removeEventListener('resize', onViewportChange);
+      if (orientationRaf) cancelAnimationFrame(orientationRaf);
       if (animFrame) cancelAnimationFrame(animFrame);
     };
   }, [
@@ -382,21 +394,23 @@ export default function BoardCanvas({
   };
 
   return (
-    <div className="board-frame">
-      <canvas
-        ref={canvasRef}
-        data-testid="board-canvas"
-        className={`board-canvas ${phase !== 'human_turn' || isReplayInspecting ? 'readonly' : ''}`}
-        tabIndex={0}
-        aria-label={t.boardAria}
-        onPointerMove={handleCanvasPointerMove}
-        onPointerLeave={() => {
-          setHoverCell(null);
-          if (import.meta.env.DEV) setDevHoverReadout(null);
-        }}
-        onClick={handleCanvasClick}
-        onContextMenu={handleCanvasContextMenu}
-      />
+    <>
+      <div className="board-frame">
+        <canvas
+          ref={canvasRef}
+          data-testid="board-canvas"
+          className={`board-canvas ${phase !== 'human_turn' || isReplayInspecting ? 'readonly' : ''}`}
+          tabIndex={0}
+          aria-label={t.boardAria}
+          onPointerMove={handleCanvasPointerMove}
+          onPointerLeave={() => {
+            setHoverCell(null);
+            if (import.meta.env.DEV) setDevHoverReadout(null);
+          }}
+          onClick={handleCanvasClick}
+          onContextMenu={handleCanvasContextMenu}
+        />
+      </div>
 
       {loadError && (
         <div className="board-overlay error" role="alert" data-testid="load-error">
@@ -451,6 +465,6 @@ export default function BoardCanvas({
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

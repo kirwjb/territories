@@ -405,6 +405,8 @@ export default function App() {
       setLastBotMs(null);
       setLegalPlacements([]);
       setCapturePreviewMap(new Map());
+      setPhase('loading');
+      setStatusSpec({ key: 'initializing', args: [] });
 
       const state = await callWorker('NEW_GAME', { komi: nextKomi });
       if (matchEpochRef.current !== epoch) return;
@@ -474,6 +476,18 @@ export default function App() {
     };
 
   }, [callWorker]);
+
+  useEffect(() => {
+    const onViewportChange = () => {
+      setHoverCell(null);
+    };
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('orientationchange', onViewportChange);
+    return () => {
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('orientationchange', onViewportChange);
+    };
+  }, []);
 
   const openMenu = useCallback(() => {
     setDraftMode(mode);
@@ -783,7 +797,7 @@ export default function App() {
             overlayDismissed={overlayDismissed}
             setOverlayDismissed={setOverlayDismissed}
             gameState={gameState}
-            statusText={statusText}
+            statusText={gameState?.game_over ? statusText.replace(/\s*\(\d+\s*[–-]\s*\d+\)\s*$/, '') : statusText}
             p1Label={p1Label}
             p2Label={p2Label}
             p1Score={p1Score}
