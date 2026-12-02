@@ -1,34 +1,20 @@
-# territories
+# Territories
 
-Simple board game [Territories](https://lehasvv2009.github.io/territories/)
+Simple board game [Territories](https://lehasvv2009.github.io/territories/) (Vite + React + Rust/WASM + boardgame.io).
 
-## Run
+## Quickstart
 
-```
-$ yarn
-$ yarn start
-```
-
-## Tests
-
-```
-$ yarn test
+```bash
+npm install
+npm --prefix server install
+npm start
 ```
 
-## Deployment
+`npm start` launches both the `boardgame.io` online server (`http://localhost:8000`) and the Vite frontend (`http://localhost:5173/territories/`).
 
-Github pages are used by default. See `.travis.yml`.
+## Build
 
-## Contributing
-
-Help wanted 😄
-
-If you want to contribute - just create issues and/or pull requests and let's discuss it there. No hard rules.
-
-## License
-
-MIT
-
-## Acknowledgments
-
-Great thanks to [Katerina Soroka](https://github.com/KaterinaSoroka) for the inspiration and [Nicolo John Davis](https://github.com/nicolodavis) for the great library [boardgame.io](https://boardgame.io)!
+```bash
+npm run build:wasm
+npm run build
+```

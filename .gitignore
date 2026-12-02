@@ -81,3 +81,11 @@ Thumbs.db
 .eslintcache
 .stylelintcache
 .cache/
+
+# Local-only Admin Debugger & Replay Traces
+src/admin.local/
+*.trace.json
+
+# Archived legacy frontend and backups
+archive/
+server/node_modules/

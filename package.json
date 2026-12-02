@@ -2,44 +2,22 @@
   "name": "territories",
   "version": "1.0.0",
   "private": true,
-  "homepage": "/territories",
-  "dependencies": {
-    "@material-ui/core": "^3.8.1",
-    "@material-ui/icons": "^3.0.1",
-    "axios": "^0.19.2",
-    "boardgame.io": "0.31.3",
-    "cannon": "^0.6.2",
-    "js-cookie": "^2.2.1",
-    "orbit-controls-es6": "^2.0.0",
-    "react": "^16.13.1",
-    "react-dom": "^16.13.1",
-    "react-intl-universal": "^1.15.5",
-    "react-loadable": "^5.5.0",
-    "react-router-dom": "^4.3.1",
-    "react-scripts": "^3.4.1",
-    "styled-components": "^4.1.1",
-    "territories-core": "lehaSVV2009/territories-core#abdf08d",
-    "three": "^0.99.0"
-  },
+  "type": "module",
   "scripts": {
-    "start": "NODE_OPTIONS=--openssl-legacy-provider react-scripts start",
-    "build": "NODE_OPTIONS=--openssl-legacy-provider react-scripts build",
-    "test": "NODE_OPTIONS=--openssl-legacy-provider CI=true react-scripts test",
-    "eject": "react-scripts eject"
+    "start": "node start.mjs",
+    "dev": "vite",
+    "build:wasm": "wasm-pack build territories-wasm --target web --out-dir ../src/pkg && rm -f src/pkg/.gitignore",
+    "build": "vite build",
+    "preview": "vite preview --port 4173"
   },
-  "hooks": {
-    "pre-commit": "pretty-quick --staged"
+  "dependencies": {
+    "boardgame.io": "^0.50.2",
+    "onnxruntime-web": "^1.21.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
-  "browserslist": [
-    ">0.2%",
-    "not dead",
-    "not ie <= 11",
-    "not op_mini all"
-  ],
   "devDependencies": {
-    "eslint-plugin-prettier": "^3.1.3",
-    "husky": "^4.2.5",
-    "prettier": "^2.0.5",
-    "pretty-quick": "^2.0.1"
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.14"
   }
 }

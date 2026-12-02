@@ -1,0 +1,11 @@
+{
+  "name": "territories-online-server",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "boardgame.io": "^0.50.2"
+  }
+}
