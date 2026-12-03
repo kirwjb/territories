@@ -1232,6 +1232,17 @@ export default function App() {
               ))}
             </div>
           )}
+          <div className="mobile-mini-score" aria-hidden="true">
+            <span className={`mini-score-side ${gameState?.active_player === 1 && !gameState?.game_over ? 'is-active' : ''}`}>
+              <span className="swatch swatch-p1" />
+              <span>{p1Score}</span>
+            </span>
+            <span className="mini-score-sep">:</span>
+            <span className={`mini-score-side ${gameState?.active_player === 2 && !gameState?.game_over ? 'is-active' : ''}`}>
+              <span className="swatch swatch-p2" />
+              <span>{p2Score}</span>
+            </span>
+          </div>
           <button
             type="button"
             className="btn mobile-menu-btn"

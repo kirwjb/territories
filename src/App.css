@@ -391,7 +391,8 @@ body {
   display: none;
 }
 
-.mobile-menu-btn {
+.mobile-menu-btn,
+.mobile-mini-score {
   display: none;
 }
 
@@ -1175,6 +1176,35 @@ dialog.modal-dialog::backdrop {
   }
   .mobile-menu-btn {
     display: inline-flex;
+  }
+  .mobile-mini-score {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-control);
+    background: var(--bg-elevated);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .mini-score-side {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    opacity: 0.72;
+  }
+  .mini-score-side.is-active {
+    opacity: 1;
+  }
+  .mini-score-sep {
+    opacity: 0.45;
+  }
+  .dock-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .control-dock {
     grid-template-columns: 1fr auto;
