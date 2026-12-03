@@ -1148,8 +1148,10 @@ dialog.modal-dialog::backdrop {
     gap: 10px;
   }
   .rotate-phone-icon {
-    font-size: 2.25rem;
-    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent, #60a5fa);
   }
   .mobile-portrait-card h2 {
     margin: 0;
