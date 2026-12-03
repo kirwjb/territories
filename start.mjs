@@ -60,7 +60,8 @@ function printBanner(reusedBackend) {
   console.log('  Как работает:');
   console.log('    • Против ИИ / 2 игрока — локально в браузере (Web Worker + WASM)');
   console.log('    • Сохранение партии    — автоматически в localStorage при каждом ходе');
-  console.log('    • Онлайн-комнаты       — через сервер boardgame.io (лобби обновляется каждые 2с)');
+  console.log('    • Онлайн-комнаты       — через boardgame.io (проксируются через порт фронта)');
+  console.log('    • Внешнее демо (ngrok) — один туннель: ngrok http ' + vitePort);
   console.log('    • Остановка            — Ctrl+C завершает оба процесса');
   console.log('============================================================');
   console.log('');

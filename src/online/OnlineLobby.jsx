@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { LobbyClient } from 'boardgame.io/client';
 
-const DEFAULT_SERVER =
-  import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:8000`;
+const DEFAULT_SERVER = import.meta.env.VITE_API_URL || window.location.origin;
 const GAME_NAME = 'territories';
 
 function getInitialServerUrl() {
   const saved = localStorage.getItem('territories.online_server');
   if (!saved) return DEFAULT_SERVER;
+  if (/:8000\/?$/.test(saved) && window.location.port !== '8000') {
+    return DEFAULT_SERVER;
+  }
   if (saved.includes('localhost') && window.location.hostname !== 'localhost') {
     return DEFAULT_SERVER;
   }
