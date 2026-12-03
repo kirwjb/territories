@@ -15,9 +15,12 @@ const c = {
   dim: '\x1b[2m',
   cyan: '\x1b[36m',
   green: '\x1b[32m',
-  blue: '\x1b[34m',
   yellow: '\x1b[33m',
 };
+
+function stripAnsi(str) {
+  return str.replace(/\x1b\[[0-9;]*m/g, '');
+}
 
 function getLanIps() {
   const ips = [];
@@ -46,57 +49,43 @@ function printBanner(reusedBackend) {
   const lanIps = getLanIps();
   const primaryLan = lanIps[0] ? `http://${lanIps[0]}:${vitePort}/territories/` : '—';
   const backendStatus = reusedBackend
-    ? `${c.yellow}подключён к уже запущенному${c.reset}`
+    ? `${c.yellow}уже запущен${c.reset}`
     : `${c.green}запущен${c.reset}`;
 
+  const rows = [
+    `${c.bold}${c.cyan}TERRITORIES${c.reset} ${c.dim}•${c.reset} ${c.green}Среда запущена${c.reset}`,
+    '---',
+    `${c.bold}Сервисы${c.reset}`,
+    `${c.green}●${c.reset} Фронтенд  ${c.dim}React + Vite + Rust/WASM + ONNX V2 + NNUE${c.reset}`,
+    `${c.green}●${c.reset} Бэкенд    ${c.dim}boardgame.io + Socket.IO${c.reset} (${backendStatus})`,
+    '',
+    `${c.bold}Адреса${c.reset}`,
+    `${c.cyan}➜${c.reset} Локально  ${c.cyan}http://localhost:${vitePort}/territories/${c.reset}`,
+    `${c.cyan}➜${c.reset} В сети    ${c.cyan}${primaryLan}${c.reset}`,
+    `${c.cyan}➜${c.reset} API       ${c.dim}http://localhost:${port} (прокси через :${vitePort})${c.reset}`,
+    '',
+    `${c.bold}Как работает${c.reset}`,
+    `• ИИ и 1 на 1 — в браузере (Web Worker + WASM)`,
+    `• Сохранка    — автосохранение в localStorage`,
+    `• Онлайн      — через :${vitePort} (лобби обновляется каждые 2с)`,
+    `• Ngrok       — ${c.bold}ngrok http http://127.0.0.1:${vitePort}${c.reset}`,
+    `• Выход       — ${c.dim}Ctrl+C останавливает оба сервиса${c.reset}`,
+  ];
+
+  const width = Math.max(...rows.filter((r) => r !== '---').map((r) => stripAnsi(r).length)) + 4;
+  const line = '─'.repeat(width);
+
   console.log('');
-  console.log(`${c.dim}╭───────────────────────────────────────────────────────────╮${c.reset}`);
-  console.log(
-    `${c.dim}│${c.reset}  ${c.bold}${c.cyan}TERRITORIES${c.reset} ${c.dim}•${c.reset} ${c.green}Среда запущена${c.reset}                               ${c.dim}│${c.reset}`,
-  );
-  console.log(`${c.dim}├───────────────────────────────────────────────────────────┤${c.reset}`);
-  console.log(
-    `${c.dim}│${c.reset}  ${c.bold}Сервисы${c.reset}                                                   ${c.dim}│${c.reset}`,
-  );
-  console.log(
-    `${c.dim}│${c.reset}  ${c.green}●${c.reset} Фронтенд  ${c.dim}React + Vite + Rust/WASM + ONNX V2 + NNUE${c.reset}   ${c.dim}│${c.reset}`,
-  );
-  console.log(
-    `${c.dim}│${c.reset}  ${c.green}●${c.reset} Бэкенд    ${c.dim}boardgame.io + Socket.IO${c.reset} (${backendStatus})          ${c.dim}│${c.reset}`,
-  );
-  console.log(`${c.dim}│${c.reset}                                                           ${c.dim}│${c.reset}`);
-  console.log(
-    `${c.dim}│${c.reset}  ${c.bold}Адреса${c.reset}                                                    ${c.dim}│${c.reset}`,
-  );
-  console.log(
-    `${c.dim}│${c.reset}  ${c.cyan}➜${c.reset} Локально  ${c.cyan}http://localhost:${vitePort}/territories/${c.reset}              ${c.dim}│${c.reset}`,
-  );
-  console.log(
-    `${c.dim}│${c.reset}  ${c.cyan}➜${c.reset} В сети    ${c.cyan}${primaryLan}${c.reset}`,
-  );
-  console.log(
-    `${c.dim}│${c.reset}  ${c.cyan}➜${c.reset} API       ${c.dim}http://localhost:${port} (проксируется через :${vitePort})${c.reset}`,
-  );
-  console.log(`${c.dim}│${c.reset}                                                           ${c.dim}│${c.reset}`);
-  console.log(
-    `${c.dim}│${c.reset}  ${c.bold}Как работает${c.reset}                                              ${c.dim}│${c.reset}`,
-  );
-  console.log(
-    `${c.dim}│${c.reset}  • ИИ и 1 на 1 — в браузере (Web Worker + WASM)           ${c.dim}│${c.reset}`,
-  );
-  console.log(
-    `${c.dim}│${c.reset}  • Сохранка    — автосохранение в localStorage            ${c.dim}│${c.reset}`,
-  );
-  console.log(
-    `${c.dim}│${c.reset}  • Онлайн      — через :${vitePort} (лобби обновляется каждые 2с)  ${c.dim}│${c.reset}`,
-  );
-  console.log(
-    `${c.dim}│${c.reset}  • Ngrok       — ${c.bold}ngrok http http://127.0.0.1:${vitePort}${c.reset}        ${c.dim}│${c.reset}`,
-  );
-  console.log(
-    `${c.dim}│${c.reset}  • Выход       — ${c.dim}Ctrl+C останавливает оба сервиса${c.reset}          ${c.dim}│${c.reset}`,
-  );
-  console.log(`${c.dim}╰───────────────────────────────────────────────────────────╯${c.reset}`);
+  console.log(`${c.dim}╭${line}╮${c.reset}`);
+  for (const row of rows) {
+    if (row === '---') {
+      console.log(`${c.dim}├${line}┤${c.reset}`);
+      continue;
+    }
+    const pad = ' '.repeat(Math.max(0, width - 2 - stripAnsi(row).length));
+    console.log(`${c.dim}│${c.reset}  ${row}${pad}${c.dim}│${c.reset}`);
+  }
+  console.log(`${c.dim}╰${line}╯${c.reset}`);
   console.log('');
 }
 
