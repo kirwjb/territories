@@ -84,21 +84,34 @@ let serverProc = null;
 if (!portBusy) {
   serverProc = spawn(process.execPath, [join(rootDir, 'server', 'index.js')], {
     cwd: join(rootDir, 'server'),
-    stdio: 'inherit',
+    stdio: ['ignore', 'ignore', 'inherit'],
     env: process.env,
   });
 }
 
 const viteProc = spawn(process.execPath, [viteBin], {
   cwd: rootDir,
-  stdio: 'inherit',
+  stdio: ['inherit', 'pipe', 'inherit'],
   env: process.env,
 });
 
-const bannerTimer = setTimeout(() => printBanner(portBusy), 1200);
+let bannerShown = false;
+const showOnce = () => {
+  if (bannerShown) return;
+  bannerShown = true;
+  printBanner(portBusy);
+};
+
+viteProc.stdout.on('data', (chunk) => {
+  if (!bannerShown && chunk.toString().includes('ready in')) {
+    showOnce();
+  }
+});
+
+const fallbackTimer = setTimeout(showOnce, 2500);
 
 function shutdown(code = 0) {
-  clearTimeout(bannerTimer);
+  clearTimeout(fallbackTimer);
   if (serverProc && !serverProc.killed) serverProc.kill('SIGTERM');
   if (!viteProc.killed) viteProc.kill('SIGTERM');
   process.exit(code);
