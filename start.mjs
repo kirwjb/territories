@@ -1,11 +1,26 @@
 import { spawn } from 'node:child_process';
 import net from 'node:net';
+import os from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 8000);
+const vitePort = Number(process.env.VITE_PORT || 5173);
 const viteBin = join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js');
+
+function getLanIps() {
+  const ips = [];
+  const nets = os.networkInterfaces();
+  for (const group of Object.values(nets)) {
+    for (const addr of group || []) {
+      if (addr.family === 'IPv4' && !addr.internal) {
+        ips.push(addr.address);
+      }
+    }
+  }
+  return ips;
+}
 
 function isPortInUse(targetPort) {
   return new Promise((resolve) => {
@@ -17,12 +32,44 @@ function isPortInUse(targetPort) {
   });
 }
 
+function printBanner(reusedBackend) {
+  const lanIps = getLanIps();
+  const lanLine = lanIps.length
+    ? lanIps.map((ip) => `http://${ip}:${vitePort}/territories/`).join(', ')
+    : 'нет внешней сети';
+  const apiLanLine = lanIps.length
+    ? lanIps.map((ip) => `http://${ip}:${port}`).join(', ')
+    : `http://localhost:${port}`;
+
+  console.log('');
+  console.log('============================================================');
+  console.log('  TERRITORIES — СВОДКА ЗАПУСКА');
+  console.log('============================================================');
+  console.log('  Что работает:');
+  console.log('    • Фронтенд: React + Vite + Rust/WASM + ONNX V2 (8ch) + NNUE');
+  console.log(
+    `    • Бэкенд:   boardgame.io + Socket.IO (${reusedBackend ? 'подключён к уже запущенному' : 'запущен заново'})`,
+  );
+  console.log('');
+  console.log('  Где работает:');
+  console.log(`    • Игра (локально):   http://localhost:${vitePort}/territories/`);
+  console.log(`    • Игра (в сети):     ${lanLine}`);
+  console.log(`    • Онлайн-API:        http://localhost:${port}`);
+  console.log(`    • Онлайн-API (сеть): ${apiLanLine}`);
+  console.log('');
+  console.log('  Как работает:');
+  console.log('    • Против ИИ / 2 игрока — локально в браузере (Web Worker + WASM)');
+  console.log('    • Сохранение партии    — автоматически в localStorage при каждом ходе');
+  console.log('    • Онлайн-комнаты       — через сервер boardgame.io (лобби обновляется каждые 2с)');
+  console.log('    • Остановка            — Ctrl+C завершает оба процесса');
+  console.log('============================================================');
+  console.log('');
+}
+
 const portBusy = await isPortInUse(port);
 let serverProc = null;
 
-if (portBusy) {
-  console.log(`Online server already running on port ${port}`);
-} else {
+if (!portBusy) {
   serverProc = spawn(process.execPath, [join(rootDir, 'server', 'index.js')], {
     cwd: join(rootDir, 'server'),
     stdio: 'inherit',
@@ -36,7 +83,10 @@ const viteProc = spawn(process.execPath, [viteBin], {
   env: process.env,
 });
 
+const bannerTimer = setTimeout(() => printBanner(portBusy), 1200);
+
 function shutdown(code = 0) {
+  clearTimeout(bannerTimer);
   if (serverProc && !serverProc.killed) serverProc.kill('SIGTERM');
   if (!viteProc.killed) viteProc.kill('SIGTERM');
   process.exit(code);
