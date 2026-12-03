@@ -1083,11 +1083,8 @@ export default function App() {
       <section className="mobile-portrait-gate" aria-label={t.rotateToPlay}>
         <div className="mobile-portrait-card">
           <div className="rotate-phone-icon" aria-hidden="true">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="4" y="4" width="9.5" height="16" rx="2" />
-              <line x1="7.75" y1="17" x2="9.75" y2="17" />
-              <path d="M15.5 5.5A7 7 0 0 1 20 12.5" />
-              <polyline points="17.5 10.5 20 13 22.5 10.5" />
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M16.48 2.52c3.27 1.55 5.61 4.72 5.97 8.48h1.5C23.44 4.84 18.29 0 12 0l-.66.03 3.81 3.81zm-6.25-.77c-.59-.59-1.54-.59-2.12 0L1.75 8.11c-.59.59-.59 1.54 0 2.12l12.02 12.02c.59.59 1.54.59 2.12 0l6.36-6.36c.59-.59.59-1.54 0-2.12zm4.6 19.44L2.81 9.17l6.36-6.36 12.02 12.02zm-7.31.29C4.25 19.94 1.91 16.76 1.55 13H.05C.56 19.16 5.71 24 12 24l.66-.03-3.81-3.81z" />
             </svg>
           </div>
           <h2>{t.rotateToPlay}</h2>
