@@ -49,27 +49,16 @@ function printBanner(reusedBackend) {
   const lanIps = getLanIps();
   const primaryLan = lanIps[0] ? `http://${lanIps[0]}:${vitePort}/territories/` : '—';
   const backendStatus = reusedBackend
-    ? `${c.yellow}уже запущен${c.reset}`
-    : `${c.green}запущен${c.reset}`;
+    ? `${c.yellow}reused${c.reset}`
+    : `${c.green}started${c.reset}`;
 
   const rows = [
-    `${c.bold}${c.cyan}TERRITORIES${c.reset} ${c.dim}•${c.reset} ${c.green}Среда запущена${c.reset}`,
+    `${c.bold}${c.cyan}TERRITORIES${c.reset} ${c.dim}•${c.reset} ${c.green}ready${c.reset}`,
     '---',
-    `${c.bold}Сервисы${c.reset}`,
-    `${c.green}●${c.reset} Фронтенд  ${c.dim}React + Vite + Rust/WASM + ONNX V2 + NNUE${c.reset}`,
-    `${c.green}●${c.reset} Бэкенд    ${c.dim}boardgame.io + Socket.IO${c.reset} (${backendStatus})`,
-    '',
-    `${c.bold}Адреса${c.reset}`,
-    `${c.cyan}➜${c.reset} Локально  ${c.cyan}http://localhost:${vitePort}/territories/${c.reset}`,
-    `${c.cyan}➜${c.reset} В сети    ${c.cyan}${primaryLan}${c.reset}`,
-    `${c.cyan}➜${c.reset} API       ${c.dim}http://localhost:${port} (прокси через :${vitePort})${c.reset}`,
-    '',
-    `${c.bold}Как работает${c.reset}`,
-    `• ИИ и 1 на 1 — в браузере (Web Worker + WASM)`,
-    `• Сохранка    — автосохранение в localStorage`,
-    `• Онлайн      — через :${vitePort} (лобби обновляется каждые 2с)`,
-    `• Ngrok       — ${c.bold}ngrok http http://127.0.0.1:${vitePort}${c.reset}`,
-    `• Выход       — ${c.dim}Ctrl+C останавливает оба сервиса${c.reset}`,
+    `${c.green}●${c.reset} Web     ${c.cyan}http://localhost:${vitePort}/territories/${c.reset}`,
+    `${c.green}●${c.reset} LAN     ${c.cyan}${primaryLan}${c.reset}`,
+    `${c.green}●${c.reset} Server  ${c.dim}:${port} -> :${vitePort} (${backendStatus}${c.dim})${c.reset}`,
+    `${c.dim}➜${c.reset} Ngrok   ${c.bold}ngrok http http://127.0.0.1:${vitePort}${c.reset}`,
   ];
 
   const width = Math.max(...rows.filter((r) => r !== '---').map((r) => stripAnsi(r).length)) + 4;
