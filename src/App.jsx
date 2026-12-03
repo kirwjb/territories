@@ -1084,10 +1084,10 @@ export default function App() {
         <div className="mobile-portrait-card">
           <div className="rotate-phone-icon" aria-hidden="true">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="4" y="4" width="10" height="16" rx="2" />
-              <line x1="8" y1="17" x2="10" y2="17" />
-              <path d="M17 7a6 6 0 0 1 2 8.5" />
-              <polyline points="16.5 14 19 15.5 20.5 13" />
+              <rect x="4" y="4" width="9.5" height="16" rx="2" />
+              <line x1="7.75" y1="17" x2="9.75" y2="17" />
+              <path d="M15.5 5.5A7 7 0 0 1 20 12.5" />
+              <polyline points="17.5 10.5 20 13 22.5 10.5" />
             </svg>
           </div>
           <h2>{t.rotateToPlay}</h2>
