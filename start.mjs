@@ -9,6 +9,16 @@ const port = Number(process.env.PORT || 8000);
 const vitePort = Number(process.env.VITE_PORT || 5173);
 const viteBin = join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js');
 
+const c = {
+  reset: '\x1b[0m',
+  bold: '\x1b[1m',
+  dim: '\x1b[2m',
+  cyan: '\x1b[36m',
+  green: '\x1b[32m',
+  blue: '\x1b[34m',
+  yellow: '\x1b[33m',
+};
+
 function getLanIps() {
   const ips = [];
   const nets = os.networkInterfaces();
@@ -34,36 +44,59 @@ function isPortInUse(targetPort) {
 
 function printBanner(reusedBackend) {
   const lanIps = getLanIps();
-  const lanLine = lanIps.length
-    ? lanIps.map((ip) => `http://${ip}:${vitePort}/territories/`).join(', ')
-    : 'нет внешней сети';
-  const apiLanLine = lanIps.length
-    ? lanIps.map((ip) => `http://${ip}:${port}`).join(', ')
-    : `http://localhost:${port}`;
+  const primaryLan = lanIps[0] ? `http://${lanIps[0]}:${vitePort}/territories/` : '—';
+  const backendStatus = reusedBackend
+    ? `${c.yellow}подключён к уже запущенному${c.reset}`
+    : `${c.green}запущен${c.reset}`;
 
   console.log('');
-  console.log('============================================================');
-  console.log('  TERRITORIES — СВОДКА ЗАПУСКА');
-  console.log('============================================================');
-  console.log('  Что работает:');
-  console.log('    • Фронтенд: React + Vite + Rust/WASM + ONNX V2 (8ch) + NNUE');
+  console.log(`${c.dim}╭───────────────────────────────────────────────────────────╮${c.reset}`);
   console.log(
-    `    • Бэкенд:   boardgame.io + Socket.IO (${reusedBackend ? 'подключён к уже запущенному' : 'запущен заново'})`,
+    `${c.dim}│${c.reset}  ${c.bold}${c.cyan}TERRITORIES${c.reset} ${c.dim}•${c.reset} ${c.green}Среда запущена${c.reset}                               ${c.dim}│${c.reset}`,
   );
-  console.log('');
-  console.log('  Где работает:');
-  console.log(`    • Игра (локально):   http://localhost:${vitePort}/territories/`);
-  console.log(`    • Игра (в сети):     ${lanLine}`);
-  console.log(`    • Онлайн-API:        http://localhost:${port}`);
-  console.log(`    • Онлайн-API (сеть): ${apiLanLine}`);
-  console.log('');
-  console.log('  Как работает:');
-  console.log('    • Против ИИ / 2 игрока — локально в браузере (Web Worker + WASM)');
-  console.log('    • Сохранение партии    — автоматически в localStorage при каждом ходе');
-  console.log('    • Онлайн-комнаты       — через boardgame.io (проксируются через порт фронта)');
-  console.log('    • Внешнее демо (ngrok) — один туннель: ngrok http ' + vitePort);
-  console.log('    • Остановка            — Ctrl+C завершает оба процесса');
-  console.log('============================================================');
+  console.log(`${c.dim}├───────────────────────────────────────────────────────────┤${c.reset}`);
+  console.log(
+    `${c.dim}│${c.reset}  ${c.bold}Сервисы${c.reset}                                                   ${c.dim}│${c.reset}`,
+  );
+  console.log(
+    `${c.dim}│${c.reset}  ${c.green}●${c.reset} Фронтенд  ${c.dim}React + Vite + Rust/WASM + ONNX V2 + NNUE${c.reset}   ${c.dim}│${c.reset}`,
+  );
+  console.log(
+    `${c.dim}│${c.reset}  ${c.green}●${c.reset} Бэкенд    ${c.dim}boardgame.io + Socket.IO${c.reset} (${backendStatus})          ${c.dim}│${c.reset}`,
+  );
+  console.log(`${c.dim}│${c.reset}                                                           ${c.dim}│${c.reset}`);
+  console.log(
+    `${c.dim}│${c.reset}  ${c.bold}Адреса${c.reset}                                                    ${c.dim}│${c.reset}`,
+  );
+  console.log(
+    `${c.dim}│${c.reset}  ${c.cyan}➜${c.reset} Локально  ${c.cyan}http://localhost:${vitePort}/territories/${c.reset}              ${c.dim}│${c.reset}`,
+  );
+  console.log(
+    `${c.dim}│${c.reset}  ${c.cyan}➜${c.reset} В сети    ${c.cyan}${primaryLan}${c.reset}`,
+  );
+  console.log(
+    `${c.dim}│${c.reset}  ${c.cyan}➜${c.reset} API       ${c.dim}http://localhost:${port} (проксируется через :${vitePort})${c.reset}`,
+  );
+  console.log(`${c.dim}│${c.reset}                                                           ${c.dim}│${c.reset}`);
+  console.log(
+    `${c.dim}│${c.reset}  ${c.bold}Как работает${c.reset}                                              ${c.dim}│${c.reset}`,
+  );
+  console.log(
+    `${c.dim}│${c.reset}  • ИИ и 1 на 1 — в браузере (Web Worker + WASM)           ${c.dim}│${c.reset}`,
+  );
+  console.log(
+    `${c.dim}│${c.reset}  • Сохранка    — автосохранение в localStorage            ${c.dim}│${c.reset}`,
+  );
+  console.log(
+    `${c.dim}│${c.reset}  • Онлайн      — через :${vitePort} (лобби обновляется каждые 2с)  ${c.dim}│${c.reset}`,
+  );
+  console.log(
+    `${c.dim}│${c.reset}  • Ngrok       — ${c.bold}ngrok http http://127.0.0.1:${vitePort}${c.reset}        ${c.dim}│${c.reset}`,
+  );
+  console.log(
+    `${c.dim}│${c.reset}  • Выход       — ${c.dim}Ctrl+C останавливает оба сервиса${c.reset}          ${c.dim}│${c.reset}`,
+  );
+  console.log(`${c.dim}╰───────────────────────────────────────────────────────────╯${c.reset}`);
   console.log('');
 }
 
