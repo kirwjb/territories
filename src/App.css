@@ -1120,8 +1120,7 @@ dialog.modal-dialog::backdrop {
 }
 
 @media (pointer: coarse) and (orientation: portrait),
-  (hover: none) and (orientation: portrait),
-  (max-width: 640px) and (orientation: portrait) {
+  (hover: none) and (orientation: portrait) {
   .app-shell:not(.online-lobby-open) .workspace-row,
   .app-shell:not(.online-lobby-open) .control-dock,
   .app-shell.online-lobby-open .control-dock {
@@ -1166,8 +1165,7 @@ dialog.modal-dialog::backdrop {
 }
 
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 540px),
-  (hover: none) and (orientation: landscape) and (max-height: 540px),
-  (max-height: 500px) and (orientation: landscape) {
+  (hover: none) and (orientation: landscape) and (max-height: 540px) {
   .topbar,
   .mobile-portrait-gate,
   [data-testid="rotate-btn"],
