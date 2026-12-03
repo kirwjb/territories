@@ -94,6 +94,8 @@ export const I18N = {
     onlinePlay: 'Play',
     backToOffline: 'Back',
     onlineOpponentTurn: 'Opponent turn...',
+    rotateToPlay: 'Rotate phone to landscape',
+    rotateToPlaySub: 'Turn your device horizontally to open the game board',
   },
   ru: {
     title: 'Территории',
@@ -188,6 +190,8 @@ export const I18N = {
     onlinePlay: 'Играть',
     backToOffline: 'Назад',
     onlineOpponentTurn: 'Ход соперника...',
+    rotateToPlay: 'Поверните телефон горизонтально',
+    rotateToPlaySub: 'В горизонтальном режиме откроется игровое поле, а меню скроется',
   },
 };
 

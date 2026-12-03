@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 const ROWS = 15;
 const COLS = 40;
@@ -50,6 +50,7 @@ export default function BoardCanvas({
   hoverCapturePreview,
   activePiece,
   legalPlacements,
+  altLegalPlacements = [],
   legalSet,
   activePlayerSide,
   lastOpponentMove,
@@ -62,6 +63,7 @@ export default function BoardCanvas({
   setDevHoverReadout,
   onPlaceAt,
   onRotate,
+  onSetRotated,
   loadError,
   overlayDismissed,
   setOverlayDismissed,
@@ -74,6 +76,9 @@ export default function BoardCanvas({
   onOpenMenu,
   onPlayAgain,
 }) {
+  const dragStateRef = useRef(null);
+  const suppressClickRef = useRef(false);
+  const renderedPiece = dragStateRef.current?.piece || activePiece;
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -224,10 +229,12 @@ export default function BoardCanvas({
         ctx.globalAlpha = 1;
       }
 
-      if (!isReplayInspecting && phase === 'human_turn' && hoverCell && activePiece.w > 0) {
+      if (!isReplayInspecting && phase === 'human_turn' && hoverCell && renderedPiece.w > 0) {
         const { x, y } = hoverCell;
-        const { w, h } = activePiece;
-        const isLegal = legalSet.has(y * COLS + x);
+        const { w, h } = renderedPiece;
+        const isLegal =
+          legalSet.has(y * COLS + x) ||
+          altLegalPlacements.some((p) => p.x === x && p.y === y && p.w === w && p.h === h);
         const gx = x * cellW;
         const gy = y * cellH;
         const gw = w * cellW;
@@ -367,6 +374,73 @@ export default function BoardCanvas({
     return { x, y };
   };
 
+  const getFloatCellFromEvent = (e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    const fx = (e.clientX - rect.left) / (rect.width / COLS);
+    const fy = (e.clientY - rect.top) / (rect.height / ROWS);
+    return { fx, fy };
+  };
+
+  const findNearestLegalAnchor = (fx, fy, maxDist = 4.5) => {
+    let best = null;
+    let bestDist = maxDist * maxDist;
+    for (const p of legalPlacements) {
+      const dx = p.x + 0.5 - fx;
+      const dy = p.y + 0.5 - fy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= bestDist) {
+        bestDist = d2;
+        best = { x: p.x, y: p.y, w: p.w, h: p.h, alt: false };
+      }
+    }
+    for (const p of altLegalPlacements) {
+      const dx = p.x + 0.5 - fx;
+      const dy = p.y + 0.5 - fy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestDist) {
+        bestDist = d2;
+        best = { x: p.x, y: p.y, w: p.w, h: p.h, alt: true };
+      }
+    }
+    return best;
+  };
+
+  const resolveOrientationAtAnchor = (ax, ay, fx, fy, fallbackAlt) => {
+    const mainMatch = legalPlacements.find((p) => p.x === ax && p.y === ay);
+    const altMatch = altLegalPlacements.find((p) => p.x === ax && p.y === ay);
+    if (mainMatch && altMatch) {
+      const preferWide = Math.abs(fx - (ax + 0.5)) >= Math.abs(fy - (ay + 0.5));
+      const mainIsWide = mainMatch.w >= mainMatch.h;
+      return preferWide === mainIsWide ? { ...mainMatch, alt: false } : { ...altMatch, alt: true };
+    }
+    if (fallbackAlt && altMatch) return { ...altMatch, alt: true };
+    if (mainMatch) return { ...mainMatch, alt: false };
+    if (altMatch) return { ...altMatch, alt: true };
+    return null;
+  };
+
+  const handleCanvasPointerDown = (e) => {
+    if (e.pointerType !== 'touch') return;
+    if (phase !== 'human_turn' || activePiece.w === 0 || isReplayInspecting) return;
+    const pos = getFloatCellFromEvent(e);
+    if (!pos) return;
+    const snapped = findNearestLegalAnchor(pos.fx, pos.fy, 4.5);
+    if (!snapped) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    suppressClickRef.current = true;
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      anchorX: snapped.x,
+      anchorY: snapped.y,
+      useAlt: snapped.alt,
+      piece: { w: snapped.w, h: snapped.h },
+    };
+    setHoverCell({ x: snapped.x, y: snapped.y });
+  };
+
   const handleCanvasPointerMove = (e) => {
     if (import.meta.env.DEV && activeDevChannelData) {
       const rawCell = getCellFromEvent(e, false);
@@ -376,11 +450,65 @@ export default function BoardCanvas({
       }
     }
     if (phase !== 'human_turn' || activePiece.w === 0 || isReplayInspecting) return;
+    if (e.pointerType === 'touch' && dragStateRef.current?.pointerId === e.pointerId) {
+      const pos = getFloatCellFromEvent(e);
+      if (!pos) return;
+      const drag = dragStateRef.current;
+      const dx = pos.fx - (drag.anchorX + 0.5);
+      const dy = pos.fy - (drag.anchorY + 0.5);
+      if (dx * dx + dy * dy > 36) {
+        const reSnapped = findNearestLegalAnchor(pos.fx, pos.fy, 3.0);
+        if (!reSnapped) {
+          drag.cancelled = true;
+          setHoverCell(null);
+          return;
+        }
+        drag.anchorX = reSnapped.x;
+        drag.anchorY = reSnapped.y;
+        drag.useAlt = reSnapped.alt;
+        drag.cancelled = false;
+      }
+      if (drag.cancelled) return;
+      const chosen = resolveOrientationAtAnchor(
+        drag.anchorX,
+        drag.anchorY,
+        pos.fx,
+        pos.fy,
+        drag.useAlt,
+      );
+      if (!chosen) return;
+      drag.useAlt = chosen.alt;
+      drag.piece = { w: chosen.w, h: chosen.h };
+      setHoverCell({ x: chosen.x, y: chosen.y });
+      return;
+    }
     const cell = getCellFromEvent(e, true);
     if (cell) setHoverCell(cell);
   };
 
+  const handleCanvasPointerUp = (e) => {
+    if (e.pointerType !== 'touch' || dragStateRef.current?.pointerId !== e.pointerId) return;
+    const drag = dragStateRef.current;
+    dragStateRef.current = null;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (!drag.cancelled && hoverCell) {
+      onPlaceAt(drag.anchorX, drag.anchorY, drag.piece);
+    }
+    setHoverCell(null);
+  };
+
+  const handleCanvasPointerCancel = (e) => {
+    if (dragStateRef.current?.pointerId === e.pointerId) {
+      dragStateRef.current = null;
+      setHoverCell(null);
+    }
+  };
+
   const handleCanvasClick = (e) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
     if (phase !== 'human_turn' || isReplayInspecting) return;
     const cell = e.detail > 0 ? getCellFromEvent(e, true) : hoverCell || getCellFromEvent(e, true);
     if (!cell) return;
@@ -402,9 +530,14 @@ export default function BoardCanvas({
           className={`board-canvas ${phase !== 'human_turn' || isReplayInspecting ? 'readonly' : ''}`}
           tabIndex={0}
           aria-label={t.boardAria}
+          onPointerDown={handleCanvasPointerDown}
           onPointerMove={handleCanvasPointerMove}
+          onPointerUp={handleCanvasPointerUp}
+          onPointerCancel={handleCanvasPointerCancel}
           onPointerLeave={() => {
-            setHoverCell(null);
+            if (!dragStateRef.current) {
+              setHoverCell(null);
+            }
             if (import.meta.env.DEV) setDevHoverReadout(null);
           }}
           onClick={handleCanvasClick}

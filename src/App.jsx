@@ -121,6 +121,7 @@ export default function App() {
   const lastOnlineTurnRef = useRef(null);
   const [rotated, setRotated] = useState(false);
   const [legalPlacements, setLegalPlacements] = useState([]);
+  const [altLegalPlacements, setAltLegalPlacements] = useState([]);
   const [capturePreviewMap, setCapturePreviewMap] = useState(() => new Map());
   const [hasAnyLegal, setHasAnyLegal] = useState(true);
   const [hoverCell, setHoverCell] = useState(null);
@@ -197,7 +198,16 @@ export default function App() {
     async (d1, d2, isRotated) => {
       const w = isRotated ? d2 : d1;
       const h = isRotated ? d1 : d2;
-      return await callWorker('GET_LEGAL', { w, h, d1, d2 });
+      const [mainRes, altRes] = await Promise.all([
+        callWorker('GET_LEGAL', { w, h, d1, d2 }),
+        d1 !== d2
+          ? callWorker('GET_LEGAL', { w: h, h: w, d1, d2 })
+          : Promise.resolve({ placements: [] }),
+      ]);
+      return {
+        ...mainRes,
+        altPlacements: altRes.placements || [],
+      };
     },
     [callWorker],
   );
@@ -282,6 +292,7 @@ export default function App() {
 
   const syncLegalPlacements = useCallback((legalRes) => {
     setLegalPlacements(legalRes.placements || []);
+    setAltLegalPlacements(legalRes.altPlacements || []);
     setHasAnyLegal(Boolean(legalRes.hasAny));
     const map = new Map();
     if (legalRes.captureMap) {
@@ -692,7 +703,9 @@ export default function App() {
         const w = rotated ? d[1] : d[0];
         const h = rotated ? d[0] : d[1];
         const placements = getOnlineLegalPlacements(onlineState.grid, mySide, w, h);
-        const anyLegal = hasAnyOnlineLegalMove(onlineState.grid, mySide, d[0], d[1]);
+        const altPlacements =
+          d[0] !== d[1] ? getOnlineLegalPlacements(onlineState.grid, mySide, h, w) : [];
+        const anyLegal = placements.length > 0 || altPlacements.length > 0;
         const capMap = new Map();
         for (const p of placements) {
           const cells = previewOnlineCapture(onlineState.grid, mySide, p.x, p.y, p.w, p.h);
@@ -701,6 +714,7 @@ export default function App() {
           }
         }
         setLegalPlacements(placements);
+        setAltLegalPlacements(altPlacements);
         setCapturePreviewMap(capMap);
         setHasAnyLegal(anyLegal);
         setPhase('human_turn');
@@ -844,10 +858,16 @@ export default function App() {
   ]);
 
   const handlePlaceAt = useCallback(
-    async (x, y) => {
+    async (x, y, overridePiece = null) => {
       if (diceRollingRef.current || phase !== 'human_turn') return;
-      const { w, h } = activePiece;
-      if (!legalSet.has(y * COLS + x)) {
+      const piece = overridePiece && overridePiece.w > 0 ? overridePiece : activePiece;
+      const { w, h } = piece;
+      const isMainLegal =
+        w === activePiece.w && h === activePiece.h && legalSet.has(y * COLS + x);
+      const isAltLegal = altLegalPlacements.some(
+        (p) => p.x === x && p.y === y && p.w === w && p.h === h,
+      );
+      if (!isMainLegal && !isAltLegal) {
         playTone('illegal');
         return;
       }
@@ -918,6 +938,7 @@ export default function App() {
       phase,
       activePiece,
       legalSet,
+      altLegalPlacements,
       callWorker,
       gameState,
       humanSide,
@@ -991,8 +1012,10 @@ export default function App() {
           : t.ai;
   const latencyLabel = formatLatency(lastBotMs, t);
 
+  const isOnlineLobbyOpen = mode === 'online' && !onlineSession;
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${isOnlineLobbyOpen ? 'online-lobby-open' : ''}`}>
       <header className="topbar" data-testid="topbar">
         <div className="brand">
           <h1>{t.title}</h1>
@@ -1057,6 +1080,14 @@ export default function App() {
         </div>
       </header>
 
+      <section className="mobile-portrait-gate" aria-label={t.rotateToPlay}>
+        <div className="mobile-portrait-card">
+          <div className="rotate-phone-icon" aria-hidden="true">📱↻</div>
+          <h2>{t.rotateToPlay}</h2>
+          <p>{t.rotateToPlaySub}</p>
+        </div>
+      </section>
+
       <div className={`workspace-row ${import.meta.env.DEV && devOpen && devComp ? 'with-side' : ''}`}>
         <main className="board-stage">
           {mode === 'online' && !onlineSession ? (
@@ -1078,6 +1109,7 @@ export default function App() {
               hoverCapturePreview={hoverCapturePreview}
               activePiece={activePiece}
               legalPlacements={legalPlacements}
+              altLegalPlacements={altLegalPlacements}
               legalSet={legalSet}
               activePlayerSide={activePlayerSide}
               lastOpponentMove={lastOpponentMove}
@@ -1090,6 +1122,7 @@ export default function App() {
               setDevHoverReadout={setDevHoverReadout}
               onPlaceAt={handlePlaceAt}
               onRotate={handleRotate}
+              onSetRotated={setRotated}
               loadError={loadError}
               overlayDismissed={overlayDismissed}
               setOverlayDismissed={setOverlayDismissed}
@@ -1173,23 +1206,6 @@ export default function App() {
           )}
         </div>
 
-        <div className="dock-center">
-          <div className="turn-status" aria-live="polite" data-testid="status-text">
-            {phase === 'bot_thinking' && <span className="thinking-dot" aria-hidden="true" />}
-            <span>{statusText}</span>
-          </div>
-          {mode === 'vs_ai' && latencyLabel && (
-            <span className="latency-pill" data-testid="bot-latency">
-              {latencyLabel}
-            </span>
-          )}
-          {mode === 'vs_ai' && xhighWarming && (
-            <span className="warming-pill" data-testid="xhigh-warming">
-              {t.warmingXhigh}
-            </span>
-          )}
-        </div>
-
         <div className="dock-right">
           {mode === 'vs_ai' && (
             <div
@@ -1212,6 +1228,14 @@ export default function App() {
               ))}
             </div>
           )}
+          <button
+            type="button"
+            className="btn mobile-menu-btn"
+            disabled={!engineReady}
+            onClick={openMenu}
+          >
+            {t.menu}
+          </button>
         </div>
       </footer>
 
