@@ -89,3 +89,4 @@ src/admin.local/
 # Archived legacy frontend and backups
 archive/
 server/node_modules/
+README.md
