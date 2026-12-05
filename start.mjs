@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import net from 'node:net';
 import os from 'node:os';
 import { dirname, join } from 'node:path';
@@ -8,6 +8,26 @@ const rootDir = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 8000);
 const vitePort = Number(process.env.VITE_PORT || 5173);
 const viteBin = join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js');
+
+function hasLocalFlag() {
+  if (process.argv.includes('--local') || process.env.npm_config_local === 'true') {
+    return true;
+  }
+  try {
+    let pid = process.ppid;
+    for (let i = 0; i < 3 && pid > 1; i++) {
+      const out = execSync(`ps -o ppid=,args= -p ${pid}`, { encoding: 'utf8' }).trim();
+      if (/\s--local(\s|$)/.test(out)) return true;
+      const nextPid = Number(out.split(/\s+/)[0]);
+      if (!nextPid || nextPid === pid) break;
+      pid = nextPid;
+    }
+  } catch {
+  }
+  return false;
+}
+
+const isLocalSinglePort = hasLocalFlag();
 
 const c = {
   reset: '\x1b[0m',
@@ -52,14 +72,23 @@ function printBanner(reusedBackend) {
     ? `${c.yellow}reused${c.reset}`
     : `${c.green}started${c.reset}`;
 
-  const rows = [
-    `${c.bold}${c.cyan}TERRITORIES${c.reset} ${c.dim}•${c.reset} ${c.green}ready${c.reset}`,
-    '---',
-    `${c.green}●${c.reset} Web     ${c.cyan}http://localhost:${vitePort}/territories/${c.reset}`,
-    `${c.green}●${c.reset} LAN     ${c.cyan}${primaryLan}${c.reset}`,
-    `${c.green}●${c.reset} Server  ${c.dim}:${port} -> :${vitePort} (${backendStatus}${c.dim})${c.reset}`,
-    `${c.dim}➜${c.reset} Ngrok   ${c.bold}ngrok http http://127.0.0.1:${vitePort}${c.reset}`,
-  ];
+  const rows = isLocalSinglePort
+    ? [
+        `${c.bold}${c.cyan}TERRITORIES${c.reset} ${c.dim}•${c.reset} ${c.green}single-port${c.reset}`,
+        '---',
+        `${c.green}●${c.reset} Web      ${c.cyan}http://localhost:${vitePort}/territories/${c.reset}`,
+        `${c.green}●${c.reset} LAN      ${c.cyan}${primaryLan}${c.reset}`,
+        `${c.green}●${c.reset} Backend  ${c.dim}:${port} -> :${vitePort} (${backendStatus}${c.dim})${c.reset}`,
+        `${c.dim}➜${c.reset} Ngrok    ${c.bold}ngrok http http://127.0.0.1:${vitePort}${c.reset}`,
+      ]
+    : [
+        `${c.bold}${c.cyan}TERRITORIES${c.reset} ${c.dim}•${c.reset} ${c.green}split-ports${c.reset}`,
+        '---',
+        `${c.green}●${c.reset} Frontend  ${c.cyan}http://localhost:${vitePort}/territories/${c.reset}`,
+        `${c.green}●${c.reset} LAN       ${c.cyan}${primaryLan}${c.reset}`,
+        `${c.green}●${c.reset} Backend   ${c.cyan}http://localhost:${port}${c.reset} ${c.dim}(${backendStatus}${c.dim})${c.reset}`,
+        `${c.dim}➜${c.reset} Single    ${c.dim}npm start --local${c.reset}`,
+      ];
 
   const width = Math.max(...rows.filter((r) => r !== '---').map((r) => stripAnsi(r).length)) + 4;
   const line = '─'.repeat(width);
@@ -89,10 +118,14 @@ if (!portBusy) {
   });
 }
 
+const viteEnv = isLocalSinglePort
+  ? { ...process.env, LOCAL_SINGLE_PORT: '1', VITE_SINGLE_PORT: '1' }
+  : process.env;
+
 const viteProc = spawn(process.execPath, [viteBin], {
   cwd: rootDir,
   stdio: ['inherit', 'pipe', 'inherit'],
-  env: process.env,
+  env: viteEnv,
 });
 
 let bannerShown = false;

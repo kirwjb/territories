@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node start.mjs",
+    "start:local": "node start.mjs --local",
     "dev": "vite",
     "build:wasm": "wasm-pack build territories-wasm --target web --out-dir ../src/pkg && rm -f src/pkg/.gitignore",
     "build": "vite build",

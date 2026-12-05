@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const singlePort = process.env.LOCAL_SINGLE_PORT === '1';
+
 const apiProxy = {
   '/games': {
     target: 'http://127.0.0.1:8000',
@@ -20,13 +22,13 @@ export default defineConfig({
     host: true,
     port: 5173,
     allowedHosts: true,
-    proxy: apiProxy,
+    ...(singlePort ? { proxy: apiProxy } : {}),
   },
   preview: {
     host: true,
     port: 4173,
     allowedHosts: true,
-    proxy: apiProxy,
+    ...(singlePort ? { proxy: apiProxy } : {}),
   },
   worker: {
     format: 'es',
